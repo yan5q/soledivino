@@ -6,6 +6,7 @@ import {
     defaultInquirySettings,
     defaultLegalPages,
     defaultProducts,
+    defaultSiteImages,
     defaultSiteSettings,
     defaultWineries,
 } from "./content-migrate";
@@ -16,6 +17,7 @@ import type {
     InquirySettings,
     LegalPages,
     Product,
+    SiteImages,
     SiteSettings,
     Winery,
 } from "./content-types";
@@ -35,6 +37,7 @@ const KEYS = {
     wineries: "content:wineries",
     legalPages: "content:legal-pages",
     siteSettings: "content:site-settings",
+    siteImages: "content:site-images",
 } as const;
 
 async function readJson<T>(key: string): Promise<T | null> {
@@ -131,6 +134,17 @@ async function fetchLegalPages(): Promise<LegalPages> {
     };
 }
 
+async function fetchSiteImages(): Promise<SiteImages> {
+    const stored = await readJson<Partial<SiteImages>>(KEYS.siteImages);
+    const defaults = defaultSiteImages();
+    // Empty values fall back to the bundled defaults.
+    const merged = { ...defaults };
+    for (const key of Object.keys(defaults) as (keyof SiteImages)[]) {
+        if (stored?.[key]) merged[key] = stored[key]!;
+    }
+    return merged;
+}
+
 async function fetchSiteSettings(): Promise<SiteSettings> {
     const stored = await readJson<Partial<SiteSettings>>(KEYS.siteSettings);
     const defaults = defaultSiteSettings();
@@ -178,6 +192,14 @@ export const getLegalPages = unstable_cache(fetchLegalPages, ["content-legal-pag
 export const getSiteSettings = unstable_cache(fetchSiteSettings, ["content-site-settings"], {
     tags: ["content"],
 });
+
+export const getSiteImages = unstable_cache(fetchSiteImages, ["content-site-images"], {
+    tags: ["content"],
+});
+
+export async function getSiteImagesRaw(): Promise<SiteImages> {
+    return fetchSiteImages();
+}
 
 export async function getLegalPagesRaw(): Promise<LegalPages> {
     return fetchLegalPages();
@@ -237,6 +259,10 @@ export async function writeWineries(wineries: Winery[]): Promise<void> {
 
 export async function writeLegalPages(pages: LegalPages): Promise<void> {
     await writeJson(KEYS.legalPages, pages);
+}
+
+export async function writeSiteImages(images: SiteImages): Promise<void> {
+    await writeJson(KEYS.siteImages, images);
 }
 
 export async function writeSiteSettings(settings: SiteSettings): Promise<void> {

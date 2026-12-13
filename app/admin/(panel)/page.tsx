@@ -17,6 +17,11 @@ const sections = [
         description: "Carousel a sekce Náš výběr na úvodní stránce.",
     },
     {
+        href: "/admin/obrazky",
+        title: "Obrázky webu",
+        description: "Úvodní fotka, sekce Filozofie, pozadí detailu vína a výchozí obrázky.",
+    },
+    {
         href: "/admin/kontakt",
         title: "Kontakt",
         description: "Údaje provozovatele, stránka Kontakt, postup objednávky a B2B blok.",

@@ -4,7 +4,7 @@ import { ButtonLink } from "./button";
 function FilozofieContent() {
     return (
         <div className="max-w-xl">
-            <h2 className="mb-8 font-serif text-4xl font-bold text-black md:text-5xl">
+            <h2 className="type-h2 mb-8 text-black">
                 Naše filozofie
             </h2>
 
@@ -27,12 +27,12 @@ function FilozofieContent() {
     );
 }
 
-export default function Filozofie() {
+export default function Filozofie({ image }: { image: string }) {
     return (
         <section className="relative overflow-hidden md:min-h-[580px]">
             <div className="absolute inset-0 hidden md:block">
                 <Image
-                    src="/main-objevte.jpg"
+                    src={image}
                     alt=""
                     fill
                     className="scale-[1.03] object-cover"
@@ -42,7 +42,7 @@ export default function Filozofie() {
 
             <div className="relative h-[280px] md:hidden">
                 <Image
-                    src="/main-objevte.jpg"
+                    src={image}
                     alt="Vinice"
                     fill
                     className="object-cover"

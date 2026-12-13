@@ -10,7 +10,7 @@ import type {
     WineType,
 } from "@/app/lib/content-types";
 import { newId } from "@/app/lib/content-migrate";
-import { getProductsRaw } from "@/app/lib/content";
+import { getProductsRaw, getSiteImagesRaw } from "@/app/lib/content";
 import { COUNTRY_DEFINITIONS, isCountryId } from "@/app/lib/regions";
 import { normalizeProduct } from "@/app/lib/product-country";
 import { parseWineImportPayload } from "@/app/lib/wine-import";
@@ -193,8 +193,8 @@ export async function importWinesAction(
     formData: FormData,
 ): Promise<WineImportState> {
     const raw = String(formData.get("json") ?? "");
-    const products = await getProductsRaw();
-    const parsed = parseWineImportPayload(raw, products);
+    const [products, images] = await Promise.all([getProductsRaw(), getSiteImagesRaw()]);
+    const parsed = parseWineImportPayload(raw, products, images.winePlaceholder);
 
     if (!parsed.ok) {
         return { error: parsed.error };

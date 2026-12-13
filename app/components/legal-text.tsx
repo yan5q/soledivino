@@ -21,7 +21,7 @@ export default function LegalText({ body }: { body: string }) {
     const blocks = body.replace(/\r\n/g, "\n").split(/\n{2,}/);
 
     return (
-        <div className="space-y-5 font-sans text-base leading-relaxed text-[#1D1D1D]/85 md:text-lg">
+        <div className="space-y-5 font-sans text-base leading-relaxed text-[#1D1D1D] md:text-lg">
             {blocks.map((block, index) => {
                 const lines = block.split("\n").filter((line) => line.trim());
                 if (lines.length === 0) return null;
@@ -53,7 +53,7 @@ export default function LegalText({ body }: { body: string }) {
                         flushList();
                         flushParagraph();
                         nodes.push(
-                            <h3 key={`h3-${nodes.length}`} className="pt-2 font-serif text-xl text-[#1D1D1D]">
+                            <h3 key={`h3-${nodes.length}`} className="type-h4 pt-2 text-[#1D1D1D]">
                                 {line.slice(4)}
                             </h3>,
                         );
@@ -61,7 +61,7 @@ export default function LegalText({ body }: { body: string }) {
                         flushList();
                         flushParagraph();
                         nodes.push(
-                            <h2 key={`h2-${nodes.length}`} className="pt-4 font-serif text-2xl text-[#1D1D1D] md:text-3xl">
+                            <h2 key={`h2-${nodes.length}`} className="type-h3 pt-4 text-[#1D1D1D]">
                                 {line.slice(3)}
                             </h2>,
                         );

@@ -8,6 +8,7 @@ import type {
     InquirySettings,
     LegalPages,
     Product,
+    SiteImages,
     SiteSettings,
     Winery,
 } from "./content-types";
@@ -18,6 +19,7 @@ import {
     writeInquirySettings,
     writeLegalPages,
     writeProducts,
+    writeSiteImages,
     writeSiteSettings,
     writeWineries,
 } from "./content";
@@ -67,6 +69,12 @@ export async function saveLegalPages(pages: LegalPages) {
 
 export async function saveSiteSettings(settings: SiteSettings) {
     await writeSiteSettings(settings);
+    revalidateContent();
+    revalidatePath("/", "layout");
+}
+
+export async function saveSiteImages(images: SiteImages) {
+    await writeSiteImages(images);
     revalidateContent();
     revalidatePath("/", "layout");
 }

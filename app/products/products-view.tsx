@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import BottleImage from "../components/bottle-image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -8,6 +8,7 @@ import { AddWineIconButton } from "../components/add-wine-button";
 import Badges from "../components/badges";
 import { Button } from "../components/button";
 import {
+    Collapse,
     FacetList,
     FilterSummary,
     FilterToggle,
@@ -27,6 +28,7 @@ import {
 } from "../lib/content-types";
 import { matchesQuery } from "../lib/search";
 import { findWineBySlug } from "../lib/wine-slug";
+import { useUrlFilters, type FilterParams } from "../lib/url-filters";
 import {
     COUNTRY_LABELS,
     COUNTRY_ORDER,
@@ -58,6 +60,7 @@ function wineStyles(wine: Product): StyleKey[] {
 }
 
 type Filters = {
+    [key: string]: string | string[] | boolean;
     query: string;
     styles: string[];
     country: string;
@@ -67,6 +70,30 @@ type Filters = {
     certifications: string[];
     sweetness: string[];
     featuredOnly: boolean;
+};
+
+const EMPTY_FILTERS: Filters = {
+    query: "",
+    styles: [],
+    country: "",
+    region: "",
+    grapes: [],
+    approach: "",
+    certifications: [],
+    sweetness: [],
+    featuredOnly: false,
+};
+
+const FILTER_PARAMS: FilterParams<Filters> = {
+    query: "q",
+    styles: "styl",
+    country: "country",
+    region: "region",
+    grapes: "odruda",
+    approach: "pristup",
+    certifications: "certifikace",
+    sweetness: "cukr",
+    featuredOnly: "doporucene",
 };
 
 function activeFilterCount(filters: Filters): number {
@@ -123,30 +150,12 @@ function ProductsPageContent({
     initialWine: Product | null;
 }) {
     const { navigate } = usePageTransition();
-    const searchParams = useSearchParams();
-    const regionParam = searchParams.get("region") ?? "";
-    const countryParam = parseCountryId(searchParams.get("country"));
-
-    const emptyFilters: Filters = {
-        query: "",
-        styles: [],
-        country: "",
-        region: "",
-        grapes: [],
-        approach: "",
-        certifications: [],
-        sweetness: [],
-        featuredOnly: false,
-    };
-    const [filters, setFilters] = useState<Filters>(() => ({
-        ...emptyFilters,
-        query: searchParams.get("q") ?? "",
-        // Legacy ?region= without country → treat as Italy
-        country: countryParam ?? (regionParam ? "italy" : ""),
-        region: regionParam,
+    const { filters, update, clear } = useUrlFilters<Filters>(EMPTY_FILTERS, FILTER_PARAMS, (read) => ({
+        ...read,
+        // Legacy map links: ?region= without ?country= means Italy.
+        country: parseCountryId(read.country) ?? (read.region ? "italy" : ""),
     }));
     const [filtersOpen, setFiltersOpen] = useState(activeFilterCount(filters) > 0);
-    const update = (patch: Partial<Filters>) => setFilters((current) => ({ ...current, ...patch }));
 
     const visibleWines = useMemo(() => applyFilters(products, meta, filters), [products, meta, filters]);
 
@@ -297,33 +306,33 @@ function ProductsPageContent({
 
                                 <div className="flex min-h-[280px] flex-1 items-center justify-center md:min-h-[380px] md:flex-1" style={{ backgroundColor: selectedWine.color }}>
                                     <div className="panel-image-in relative mx-auto h-[280px] w-full max-w-[320px] md:h-[320px] md:w-[320px]">
-                                        <Image src={selectedWine.image} alt={selectedWine.name} fill className="object-contain" sizes="320px" priority />
+                                        <BottleImage color={selectedWine.color} src={selectedWine.image} alt={selectedWine.name} fill className="object-contain" sizes="320px" priority />
                                     </div>
                                 </div>
 
                                 <div className="shrink-0 px-6 py-8 text-center md:px-8 md:py-10">
-                                    <h2 className="panel-text-in-1 break-words font-serif text-3xl leading-[0.95] text-[#1D1D1D] md:text-[46px]">{selectedWine.name}</h2>
-                                    {meta[selectedWine.id]?.wineryName ? (
-                                        <p className="panel-text-in-2 mt-2 font-sans text-base text-[#632734]">{meta[selectedWine.id]?.wineryName}</p>
-                                    ) : null}
-                                    <p className="panel-text-in-2 mt-1 break-words font-serif text-2xl leading-none text-[#1D1D1D] md:text-[36px]">{selectedWine.region}</p>
+                                    <h2 className="type-h2 panel-text-in-1 break-words text-[#1D1D1D]">{selectedWine.name}</h2>
+                                    <p className="panel-text-in-2 mt-2 font-sans text-base text-[#1D1D1D]/70">
+                                        {[meta[selectedWine.id]?.wineryName, selectedWine.region].filter(Boolean).join(" · ")}
+                                    </p>
                                     <Badges
                                         className="panel-text-in-3 mt-4 justify-center"
                                         certifications={selectedWine.certifications}
                                         availability={selectedWine.availability}
                                     />
                                     <p className="panel-text-in-3 mx-auto mt-8 max-w-[250px] text-sm leading-relaxed text-[#1D1D1D]">{selectedWine.description}</p>
-                                    <div className="panel-text-in-4 mt-8 flex w-full items-stretch overflow-hidden rounded-2xl">
+                                    {/* One frame owns the radius; the halves are square and split by a hairline. */}
+                                    <div className="panel-text-in-4 mt-8 flex w-full items-stretch divide-x divide-white/15 overflow-hidden rounded-2xl bg-black">
                                         <Button
                                             type="button"
                                             onClick={handleMoreClick}
-                                            className="flex-1 rounded-none rounded-l-2xl"
+                                            className="flex-1 !rounded-none"
                                         >
                                             Více
                                         </Button>
                                         <AddWineIconButton
                                             wine={selectedWine}
-                                            className="rounded-none rounded-r-2xl border-l border-white/15"
+                                            className="!rounded-none"
                                         />
                                     </div>
                                 </div>
@@ -346,7 +355,7 @@ function ProductsPageContent({
                                 />
                             </div>
 
-                            {filtersOpen ? (
+                            <Collapse open={filtersOpen}>
                                 <div className="grid grid-cols-2 gap-x-8 gap-y-9 border-b border-[#1D1D1D]/10 py-8 lg:grid-cols-4">
                                     <FacetList
                                         label="Styl"
@@ -408,7 +417,7 @@ function ProductsPageContent({
                                         />
                                     </div>
                                 </div>
-                            ) : null}
+                            </Collapse>
 
                             <div className="pt-4">
                                 <FilterSummary
@@ -418,7 +427,7 @@ function ProductsPageContent({
                                             : `${visibleWines.length} z ${products.length} vín`
                                     }
                                     tokens={tokens}
-                                    onClear={() => setFilters(emptyFilters)}
+                                    onClear={clear}
                                 />
                             </div>
                         </div>
@@ -475,18 +484,18 @@ function ProductsPageContent({
                                             className="group relative isolate block h-full w-full cursor-pointer overflow-hidden px-4 py-6 text-center"
                                         >
                                             <div
-                                                className="absolute inset-0 -z-10 hidden origin-top scale-y-0 md:block md:transition-transform md:duration-500 md:ease-[cubic-bezier(0.22,1,0.36,1)] md:group-hover:scale-y-100 md:group-data-[selected=true]:scale-y-100"
+                                                className="absolute inset-0 -z-10 hidden origin-top scale-y-0 md:block md:transition-transform md:duration-500 md:ease-soft md:group-hover:scale-y-100 md:group-data-[selected=true]:scale-y-100"
                                                 style={{ backgroundColor: wine.color }}
                                             />
 
                                             <div className="relative mx-auto h-[220px] w-full max-w-[300px] md:h-[300px] md:w-[300px]">
-                                                <Image src={wine.image} alt={wine.name} fill className="object-contain" sizes="300px" priority />
+                                                <BottleImage color={wine.color} src={wine.image} alt={wine.name} fill className="object-contain" sizes="(max-width: 768px) 100vw, 300px" priority={rowIndex === 0} />
                                             </div>
 
-                                            <h3 className="mt-3 break-words font-serif text-xl leading-[1.05] text-[#1D1D1D] md:transition-colors md:duration-500 md:group-hover:text-white md:group-data-[selected=true]:text-white md:text-[24px]">{wine.name}</h3>
+                                            <h3 className="type-h4 mt-3 break-words text-[#1D1D1D] md:transition-colors md:duration-500 md:group-hover:text-white md:group-data-[selected=true]:text-white">{wine.name}</h3>
 
-                                            <p className="mt-1 break-words font-serif text-base leading-none text-[#1D1D1D] md:transition-colors md:duration-500 md:group-hover:text-white/95 md:group-data-[selected=true]:text-white/95 md:text-[20px]">{wine.region}</p>
-                                            <p className="mt-2 min-h-[1rem] pb-8 font-sans text-xs tracking-wide text-[#632734] uppercase md:transition-colors md:duration-500 md:group-hover:text-white md:group-data-[selected=true]:text-white">
+                                            <p className="mt-1.5 break-words font-sans text-base text-[#1D1D1D]/70 md:transition-colors md:duration-500 md:group-hover:text-white/70 md:group-data-[selected=true]:text-white">{wine.region}</p>
+                                            <p className="mt-1 min-h-[1.25rem] pb-8 font-sans text-sm text-[#632734] md:transition-colors md:duration-500 md:group-hover:text-white md:group-data-[selected=true]:text-white">
                                                 {[
                                                     wine.availability === "on_request" ? "Na vyžádání" : null,
                                                     ...(wine.certifications ?? []),
@@ -515,7 +524,7 @@ function ProductsPageContentWithParams({ products, meta }: { products: Product[]
 
     return (
         <ProductsPageContent
-            key={`${wineSlug ?? "none"}|${searchParams.get("country") ?? ""}|${searchParams.get("region") ?? ""}`}
+            key={wineSlug ?? "none"}
             products={products}
             meta={meta}
             initialWine={initialWine}

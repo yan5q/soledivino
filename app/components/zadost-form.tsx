@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useActionState, useId, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "./button";
 import ConsentFields from "./consent-fields";
 import { QuantityStepper } from "./add-wine-button";
@@ -26,6 +26,95 @@ export type CatalogWine = {
     haystack: string;
 };
 
+const DRAFT_KEY = "soledivino:inquiry-draft";
+const DRAFT_FIELDS = ["name", "email", "phone", "note", "adviceNote"] as const;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function saveDraft(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const draft = Object.fromEntries(DRAFT_FIELDS.map((key) => [key, String(data.get(key) ?? "")]));
+    try {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+        // Storage full or blocked — the draft is a convenience only.
+    }
+}
+
+function restoreDraft(form: HTMLFormElement) {
+    try {
+        const draft = JSON.parse(window.localStorage.getItem(DRAFT_KEY) ?? "{}") as Record<string, string>;
+        for (const key of DRAFT_FIELDS) {
+            const field = form.elements.namedItem(key);
+            if (draft[key] && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && !field.value) {
+                field.value = draft[key];
+            }
+        }
+    } catch {
+        // Corrupt draft — ignore.
+    }
+}
+
+type SentSummary = NonNullable<InquiryFormState["summary"]>;
+
+function SentConfirmation({ summary, onAgain }: { summary: SentSummary; onAgain: () => void }) {
+    const total = summary.items.reduce((sum, item) => sum + item.quantity, 0);
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        headingRef.current?.focus();
+        headingRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, []);
+
+    return (
+        <div className="panel-text-in mx-auto w-full max-w-2xl text-center" role="status">
+            <p className="font-sans text-base text-[#632734]">Poptávka odeslána</p>
+            <h2 ref={headingRef} tabIndex={-1} className="type-h2 mt-3 text-[#1D1D1D] outline-none">
+                Děkujeme{summary.name ? `, ${summary.name.split(" ")[0]}` : ""}
+            </h2>
+            <p className="mx-auto mt-5 max-w-lg font-sans text-lg leading-relaxed text-[#1D1D1D]/70">
+                {summary.responseTime} Kopii poptávky jsme poslali na <span className="text-[#1D1D1D]">{summary.email}</span>.
+            </p>
+
+            {summary.items.length > 0 ? (
+                <ul className="mt-12 divide-y divide-[#1D1D1D]/10 border-y border-[#1D1D1D]/10 text-left">
+                    {summary.items.map((item) => (
+                        <li key={item.label} className="flex items-baseline justify-between gap-6 py-4">
+                            <span className="font-sans text-base text-[#1D1D1D]">{item.label}</span>
+                            <span className="shrink-0 font-sans text-base text-[#1D1D1D]/70 tabular-nums">{item.quantity} ks</span>
+                        </li>
+                    ))}
+                    <li className="flex items-baseline justify-between gap-6 py-4">
+                        <span className="font-serif text-xl text-[#1D1D1D]">Celkem</span>
+                        <span className="font-serif text-xl text-[#1D1D1D]">{bottlesLabel(total)}</span>
+                    </li>
+                </ul>
+            ) : null}
+
+            <ol className="mt-12 grid gap-6 text-left sm:grid-cols-3">
+                {[
+                    ["Projdeme výběr", "Ověříme dostupnost a ročníky u vinařů."],
+                    ["Pošleme nabídku", "Ceny, doprava a případné alternativy e-mailem."],
+                    ["Potvrdíte", "Teprve vaším potvrzením vzniká objednávka."],
+                ].map(([title, text], index) => (
+                    <li key={title}>
+                        <p className="font-sans text-sm text-[#1D1D1D]/50">{index + 1}.</p>
+                        <p className="mt-1 font-serif text-xl text-[#1D1D1D]">{title}</p>
+                        <p className="mt-1 font-sans text-base text-[#1D1D1D]/70">{text}</p>
+                    </li>
+                ))}
+            </ol>
+
+            <div className="mt-14 flex flex-wrap items-center justify-center gap-6">
+                <Link href="/products" className="rounded-xl bg-black px-8 py-4 font-sans text-base text-white transition-colors hover:bg-black/85">
+                    Zpět do katalogu
+                </Link>
+                <button type="button" onClick={onAgain} className="font-sans text-base text-[#1D1D1D]/70 underline underline-offset-4 hover:text-[#1D1D1D]">
+                    Nová poptávka
+                </button>
+            </div>
+        </div>
+    );
+}
+
 type ZadostFormProps = {
     enabled: boolean;
     disabledMessage: string;
@@ -45,8 +134,8 @@ const labelTextClassName = "font-sans text-lg text-black sm:text-right";
 
 function SectionTitle({ step, children }: { step: number; children: React.ReactNode }) {
     return (
-        <h2 className="flex items-baseline gap-3 font-serif text-2xl text-black md:text-3xl">
-            <span className="font-sans text-sm text-black/40">{step}.</span>
+        <h2 className="type-h3 flex items-baseline gap-3 text-black">
+            <span className="font-sans text-sm text-black/30">{step}.</span>
             {children}
         </h2>
     );
@@ -126,7 +215,7 @@ function WineSearch({
                     className="absolute inset-x-0 top-full z-20 mt-2 max-h-[360px] overflow-y-auto rounded-xl border border-black bg-white shadow-xl"
                 >
                     {results.length === 0 ? (
-                        <li className="px-4 py-3 font-sans text-sm text-black/55">Nic jsme nenašli.</li>
+                        <li className="px-4 py-3 font-sans text-sm text-black/50">Nic jsme nenašli.</li>
                     ) : (
                         results.map((wine, index) => (
                             <li
@@ -148,7 +237,7 @@ function WineSearch({
                                         <p className="truncate font-sans text-xs text-black/50">{wine.wineryName}</p>
                                     ) : null}
                                     <p className="truncate font-sans text-base text-black">
-                                        {wine.name} <span className="text-black/45">{wine.vintage}</span>
+                                        {wine.name} <span className="text-black/50">{wine.vintage}</span>
                                     </p>
                                 </div>
                                 <span className="shrink-0 font-sans text-sm text-[#632734]">+ Přidat</span>
@@ -166,6 +255,9 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
     const [formKey, setFormKey] = useState(0);
     const [winery, setWinery] = useState(prefillWinery ?? null);
     const searchRef = useRef<HTMLInputElement>(null);
+    const formRef = useRef<HTMLFormElement>(null);
+    const [sent, setSent] = useState<SentSummary | null>(null);
+    const [emailError, setEmailError] = useState("");
     const [state, formAction, pending] = useActionState(
         async (previous: InquiryFormState, formData: FormData) => {
             const result = await submitInquiryAction(previous, formData);
@@ -173,6 +265,10 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
                 trackEvent("Poptávka odeslána", { lahve: totalBottles, polozky: selectedWines.length });
                 clearWines();
                 setWinery(null);
+                try {
+                    window.localStorage.removeItem(DRAFT_KEY);
+                } catch {}
+                if (result.summary) setSent(result.summary);
                 // Remount the uncontrolled fields to clear them.
                 setFormKey((key) => key + 1);
             }
@@ -180,6 +276,11 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
         },
         initialActionState,
     );
+
+    // Restore typed contact details after a reload / accidental navigation (DOM only, no state).
+    useEffect(() => {
+        if (formRef.current) restoreDraft(formRef.current);
+    }, [formKey, sent]);
 
     const bySlug = useMemo(() => new Map(catalog.map((wine) => [wine.slug, wine])), [catalog]);
     const wineryWines = useMemo(
@@ -196,17 +297,27 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
     }
 
     const addFromCatalog = (wine: CatalogWine) => {
-        addWine({ slug: wine.slug, name: wine.name }, wine.bottleFormats[0] ?? DEFAULT_BOTTLE_FORMAT, 1);
+        addWine({ slug: wine.slug, name: wine.name }, wine.bottleFormats[0] ?? DEFAULT_BOTTLE_FORMAT, 1, { notify: false });
     };
 
     const changeFormat = (slug: string, name: string, from: string, to: string, quantity: number) => {
         if (from === to) return;
         removeWine(slug, from);
-        addWine({ slug, name }, to, quantity);
+        addWine({ slug, name }, to, quantity, { notify: false });
     };
 
+    if (sent) {
+        return <SentConfirmation summary={sent} onAgain={() => setSent(null)} />;
+    }
+
     return (
-        <form key={formKey} action={formAction} className="mx-auto w-full max-w-4xl space-y-14">
+        <form
+            key={formKey}
+            ref={formRef}
+            action={formAction}
+            onChange={(event) => saveDraft(event.currentTarget)}
+            className="mx-auto w-full max-w-4xl space-y-14"
+        >
             <input type="hidden" name="wines" value={JSON.stringify(selectedWines)} />
             <input type="hidden" name="winery" value={winery?.slug ?? ""} />
 
@@ -257,7 +368,7 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
                                 })}
                             </div>
                         ) : (
-                            <p className="mt-2 font-sans text-sm text-black/55">
+                            <p className="mt-2 font-sans text-sm text-black/50">
                                 Napište nám do poznámky, o která vína máte zájem.
                             </p>
                         )}
@@ -265,7 +376,7 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
                 ) : null}
 
                 {selectedWines.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-black/25 px-5 py-6 font-sans text-base text-black/55">
+                    <p className="rounded-xl border border-dashed border-black/25 px-5 py-6 font-sans text-base text-black/50">
                         Zatím nemáte vybraná žádná vína. Najděte je níže, nebo je přidejte tlačítkem „Přidat do
                         poptávky“ u vína v katalogu.
                     </p>
@@ -333,7 +444,7 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
                                                 ))}
                                             </select>
                                         ) : (
-                                            <span className="font-sans text-sm text-black/60">{item.format}</span>
+                                            <span className="font-sans text-sm text-black/70">{item.format}</span>
                                         )}
                                         <QuantityStepper
                                             value={item.quantity}
@@ -396,7 +507,28 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
 
                     <label className={labelClassName}>
                         <span className={labelTextClassName}>E-mail *</span>
-                        <input type="email" name="email" className={fieldClassName} autoComplete="email" required />
+                        <span className="flex flex-col gap-1.5">
+                            <input
+                                type="email"
+                                name="email"
+                                className={`${fieldClassName} ${emailError ? "border-[#632734]" : ""}`}
+                                autoComplete="email"
+                                inputMode="email"
+                                required
+                                aria-invalid={emailError ? true : undefined}
+                                aria-describedby={emailError ? "inquiry-email-error" : undefined}
+                                onBlur={(event) => {
+                                    const value = event.currentTarget.value.trim();
+                                    setEmailError(value && !EMAIL_PATTERN.test(value) ? "Zkontrolujte prosím e-mail — chybí zavináč nebo doména." : "");
+                                }}
+                                onInput={() => emailError && setEmailError("")}
+                            />
+                            {emailError ? (
+                                <span id="inquiry-email-error" className="font-sans text-sm text-[#632734]">
+                                    {emailError}
+                                </span>
+                            ) : null}
+                        </span>
                     </label>
 
                     <label className={labelClassName}>
@@ -421,12 +553,6 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
             {state.error ? (
                 <p className="rounded-xl bg-red-50 px-4 py-3 text-center font-sans text-sm text-red-700" role="alert">
                     {state.error}
-                </p>
-            ) : null}
-
-            {state.success ? (
-                <p className="rounded-xl bg-green-50 px-4 py-3 text-center font-sans text-base text-green-800" role="status">
-                    {state.success}
                 </p>
             ) : null}
 

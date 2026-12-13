@@ -37,9 +37,9 @@ export default async function Footer() {
                     </nav>
                 </div>
 
-                <div className="grid gap-2 border-t border-white/15 pt-6 font-sans text-xs leading-relaxed text-white/60 md:grid-cols-[1fr_auto] md:gap-8">
+                <div className="grid gap-2 border-t border-white/15 pt-6 font-sans text-xs leading-relaxed text-white/70 md:grid-cols-[1fr_auto] md:gap-8">
                     <p>
-                        <span className="text-white/85">{contact.name}</span>
+                        <span className="text-white">{contact.name}</span>
                         {" · "}IČO {contact.ico}
                         {contact.dic ? ` · DIČ ${contact.dic}` : ""}
                         {" · "}Sídlo: {contact.address}

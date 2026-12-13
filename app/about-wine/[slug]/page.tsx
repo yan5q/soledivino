@@ -1,12 +1,15 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddWineButton from "@/app/components/add-wine-button";
 import Badges from "@/app/components/badges";
+import MobileInquiryBar from "@/app/components/mobile-inquiry-bar";
 import Navbar from "@/app/components/navbar";
 import WineTiles from "@/app/components/wine-tiles";
 import {
     getProducts,
+    getSiteImages,
     getWineries,
     similarWines,
     wineryForWine,
@@ -24,6 +27,7 @@ import {
 } from "@/app/lib/content-types";
 import { COUNTRY_LABELS } from "@/app/lib/regions";
 import { findWineBySlug } from "@/app/lib/wine-slug";
+import { excerpt } from "@/app/lib/seo";
 
 export const dynamicParams = true;
 export const revalidate = 3600;
@@ -40,8 +44,8 @@ function hasText(value?: string): value is string {
 function StoryBlock({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <div>
-            <h3 className="font-serif text-sm tracking-[0.12em] text-[#632734] uppercase">{label}</h3>
-            <p className="mt-3 font-sans text-base leading-relaxed text-[#1D1D1D]/85 md:text-lg">
+            <h3 className="type-h4 text-[#632734]">{label}</h3>
+            <p className="mt-3 font-sans text-base leading-relaxed text-[#1D1D1D] md:text-lg">
                 {children}
             </p>
         </div>
@@ -51,7 +55,7 @@ function StoryBlock({ label, children }: { label: string; children: React.ReactN
 function SpecRow({ label, value }: { label: string; value: string }) {
     return (
         <div className="flex items-baseline justify-between gap-6 border-b border-[#1D1D1D]/12 py-3 first:pt-0 last:border-b-0 last:pb-0">
-            <dt className="shrink-0 font-sans text-sm tracking-wide text-[#1D1D1D]/55 uppercase">
+            <dt className="shrink-0 font-sans text-base text-[#1D1D1D]/50">
                 {label}
             </dt>
             <dd className="text-right font-serif text-lg text-[#1D1D1D] md:text-xl">{value}</dd>
@@ -75,13 +79,31 @@ function wineHasNarrative(wine: Product): boolean {
     );
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+    const { slug } = await params;
+    const [products, wineries] = await Promise.all([getProducts(), getWineries()]);
+    const wine = findWineBySlug(products, slug);
+    if (!wine) return { title: "Víno nenalezeno" };
+    const winery = wineryForWine(wine, wineries);
+    const title = [wine.name, wine.vintage].filter(Boolean).join(" ");
+    const description =
+        excerpt(wine.description) ||
+        `${title}${winery ? ` z vinařství ${winery.name}` : ""}, ${wine.regione || wine.region}. Nezávazná poptávka.`;
+    return {
+        title: winery ? `${title} · ${winery.name}` : title,
+        description,
+        alternates: { canonical: `/about-wine/${wine.slug}` },
+        openGraph: { title, description, url: `/about-wine/${wine.slug}` },
+    };
+}
+
 export default async function WineDetailPage({
     params,
 }: {
     params: Promise<{ slug: string }>;
 }) {
     const { slug } = await params;
-    const [products, wineries] = await Promise.all([getProducts(), getWineries()]);
+    const [products, wineries, images] = await Promise.all([getProducts(), getWineries(), getSiteImages()]);
     const wine = findWineBySlug(products, slug);
 
     if (!wine) {
@@ -97,6 +119,13 @@ export default async function WineDetailPage({
         ? `${WINE_TYPE_LABELS[wine.type]} · ${subTypeLabel(wine.subType)}`
         : WINE_TYPE_LABELS[wine.type];
     const formats = bottleFormatsOf(wine);
+    const selectable = {
+        slug: wine.slug,
+        name: wine.name,
+        bottleFormats: wine.bottleFormats,
+        image: wine.image,
+        color: wine.color,
+    };
     const showNarrative = wineHasNarrative(wine);
     const hasSensory = hasText(wine.aroma) || hasText(wine.tasteProfile) || hasText(wine.finish);
     const hasOrigin =
@@ -112,26 +141,36 @@ export default async function WineDetailPage({
             <main>
                 <section className="relative h-[360px] md:h-[420px]">
                     <div className="hero-bg-in absolute inset-0 overflow-hidden">
-                        <Image src="/main-objevte.jpg" alt="Vinice" fill className="object-cover" priority />
+                        <Image
+                            src={winery?.heroImage || images.wineDetailHero}
+                            alt=""
+                            fill
+                            className="object-cover"
+                            sizes="100vw"
+                            priority
+                        />
                     </div>
                     <div className="absolute inset-0 bg-[#632734]/40" />
-                    <div className="absolute bottom-[-32px] left-1/2 h-[330px] w-[230px] -translate-x-1/2 md:bottom-[-70px] md:h-[430px] md:w-[280px]">
+                    <div
+                        className="absolute inset-y-0 left-1/2 w-[240px] -translate-x-1/2 md:w-[340px]"
+                        style={{ backgroundColor: wine.color }}
+                    >
                         <div className="panel-image-in relative h-full w-full">
                             <Image
                                 src={wine.image}
                                 alt={wine.name}
                                 fill
-                                className="object-contain drop-shadow-2xl"
-                                sizes="(max-width: 768px) 230px, 280px"
+                                className="object-contain p-3 drop-shadow-2xl md:p-4"
+                                sizes="(max-width: 768px) 240px, 340px"
                                 priority
                             />
                         </div>
                     </div>
                 </section>
 
-                <section className="mx-auto grid w-full max-w-6xl gap-12 px-6 pb-12 pt-24 text-center md:grid-cols-2 md:gap-16 md:px-12 md:pt-28 md:pb-16 md:text-left">
+                <section className="mx-auto grid w-full max-w-6xl gap-12 px-6 pb-12 pt-14 text-center md:grid-cols-2 md:gap-16 md:px-12 md:pt-20 md:pb-16 md:text-left">
                     <div>
-                        <h1 className="panel-text-in-1 break-words font-serif text-4xl text-[#1D1D1D] md:text-6xl">
+                        <h1 className="type-h1 panel-text-in-1 break-words text-[#1D1D1D]">
                             {wine.name}
                         </h1>
                         {winery ? (
@@ -142,7 +181,7 @@ export default async function WineDetailPage({
                                 {winery.name}
                             </Link>
                         ) : null}
-                        <p className="panel-text-in-2 mt-2 break-words font-serif text-xl text-[#1D1D1D]/70 md:text-2xl">
+                        <p className="panel-text-in-2 mt-3 break-words font-sans text-base text-[#1D1D1D]/70 md:text-lg">
                             {wine.region}
                             {wine.regione ? ` · ${wine.regione}` : ""}
                         </p>
@@ -160,17 +199,17 @@ export default async function WineDetailPage({
                         {(wine.productionStyle || wine.naturalCategory) && (
                             <div className="panel-text-in-3 mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 md:justify-start">
                                 {wine.productionStyle ? (
-                                    <span className="font-sans text-sm tracking-[0.08em] text-[#632734] uppercase">
+                                    <span className="font-sans text-base text-[#632734]">
                                         {PRODUCTION_STYLE_LABELS[wine.productionStyle]}
                                     </span>
                                 ) : null}
                                 {wine.productionStyle && wine.naturalCategory ? (
-                                    <span className="text-[#1D1D1D]/25" aria-hidden>
+                                    <span className="text-[#1D1D1D]/30" aria-hidden>
                                         ·
                                     </span>
                                 ) : null}
                                 {wine.naturalCategory ? (
-                                    <span className="font-sans text-sm tracking-[0.08em] text-[#632734] uppercase">
+                                    <span className="font-sans text-base text-[#632734]">
                                         {NATURAL_CATEGORY_LABELS[wine.naturalCategory]}
                                     </span>
                                 ) : null}
@@ -183,12 +222,11 @@ export default async function WineDetailPage({
                             </p>
                         ) : null}
 
-                        <AddWineButton
-                            wine={{ slug: wine.slug, name: wine.name, bottleFormats: wine.bottleFormats }}
-                            className="panel-text-in-4 mt-10"
-                        />
+                        <div id="wine-add">
+                            <AddWineButton wine={selectable} className="panel-text-in-4 mt-10" />
+                        </div>
                         {wine.availability === "on_request" ? (
-                            <p className="mt-3 font-sans text-sm text-[#1D1D1D]/60">
+                            <p className="mt-3 font-sans text-sm text-[#1D1D1D]/70">
                                 Alokační víno — dostupnost potvrdíme individuálně.
                             </p>
                         ) : null}
@@ -202,7 +240,9 @@ export default async function WineDetailPage({
                         {wine.grapes?.length ? <SpecRow label="Odrůdy" value={wine.grapes.join(", ")} /> : null}
                         <SpecRow label="Typ" value={typeLabel} />
                         {wine.sweetness ? <SpecRow label="Cukr" value={SWEETNESS_LABELS[wine.sweetness]} /> : null}
-                        <SpecRow label="Ročník" value={wine.vintage} />
+                        {wine.vintage ? (
+                            <SpecRow label="Ročník" value={wine.vintage === "NV" ? "Bez ročníku (NV)" : wine.vintage} />
+                        ) : null}
                         <SpecRow label="Alkohol" value={wine.alcohol ?? "upřesníme v nabídce"} />
                         <SpecRow label="Objem" value={formats.join(" / ")} />
                         {wine.servingTemp ? <SpecRow label="Servírování" value={wine.servingTemp} /> : null}
@@ -213,7 +253,7 @@ export default async function WineDetailPage({
 
                 {showNarrative ? (
                     <section className="border-t border-[#1D1D1D]/10 bg-[#E8E8E8]/60">
-                        <div className="mx-auto w-full max-w-6xl space-y-16 px-6 py-16 md:px-12 md:py-20">
+                        <div className="mx-auto w-full max-w-6xl space-y-16 px-6 md:px-12 section-y">
                             {hasSensory ? (
                                 <div>
                                     <p className="mb-8 font-serif text-2xl text-[#1D1D1D] md:text-3xl">
@@ -280,10 +320,10 @@ export default async function WineDetailPage({
                 ) : null}
 
                 {siblings.length > 0 && winery ? (
-                    <section className="border-t border-[#1D1D1D]/10 bg-white py-16 md:py-20">
+                    <section className="border-t border-[#1D1D1D]/10 bg-white section-y">
                         <div className="mx-auto w-full max-w-7xl px-6 md:px-12">
                             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-                                <h2 className="font-serif text-3xl text-[#1D1D1D] md:text-4xl">
+                                <h2 className="type-h3 text-[#1D1D1D]">
                                     Další vína z vinařství {winery.name}
                                 </h2>
                                 <Link
@@ -299,9 +339,9 @@ export default async function WineDetailPage({
                 ) : null}
 
                 {similar.length > 0 ? (
-                    <section className="border-t border-[#1D1D1D]/10 py-16 md:py-20">
+                    <section className="border-t border-[#1D1D1D]/10 section-y">
                         <div className="mx-auto w-full max-w-7xl px-6 md:px-12">
-                            <h2 className="mb-8 font-serif text-3xl text-[#1D1D1D] md:text-4xl">Podobná vína</h2>
+                            <h2 className="type-h3 mb-8 text-[#1D1D1D]">Podobná vína</h2>
                             <WineTiles
                                 wines={similar}
                                 subtitle={(other) =>
@@ -312,6 +352,7 @@ export default async function WineDetailPage({
                     </section>
                 ) : null}
             </main>
+            <MobileInquiryBar wine={selectable} anchorId="wine-add" />
         </div>
     );
 }

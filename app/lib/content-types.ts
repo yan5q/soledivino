@@ -143,6 +143,18 @@ export type SiteSettings = {
     };
 };
 
+/** Every fixed image on the public site, replaceable in admin. */
+export type SiteImages = {
+    homeHero: string;
+    philosophy: string;
+    /** Background behind the bottle on a wine detail (when the winery has no hero photo). */
+    wineDetailHero: string;
+    /** Fallbacks used by import / new records without a photo. */
+    winePlaceholder: string;
+    wineryTilePlaceholder: string;
+    wineryHeroPlaceholder: string;
+};
+
 export type Winery = {
     id: string;
     slug: string;

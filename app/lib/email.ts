@@ -141,3 +141,43 @@ export async function sendContactEmail({
         text: buildContactEmailBody(contact),
     });
 }
+
+export function buildInquiryConfirmationBody(inquiry: InquiryPayload, responseNote: string): string {
+    const lines = inquiry.items.map((item) => `  - ${item.label} – ${item.quantity} ks`);
+    const total = inquiry.items.reduce((sum, item) => sum + item.quantity, 0);
+    return [
+        `Dobrý den${inquiry.name ? `, ${inquiry.name}` : ""},`,
+        "",
+        "děkujeme za vaši poptávku. Tohle jsme od vás přijali:",
+        "",
+        ...(lines.length ? [...lines, "", `Celkem: ${bottles(total)}`] : ["  (bez konkrétních vín — poradíme podle vaší poznámky)"]),
+        ...(inquiry.winery ? ["", `Vinařství: ${inquiry.winery}`] : []),
+        ...(inquiry.adviceNote ? ["", "S čím poradit:", inquiry.adviceNote] : []),
+        ...(inquiry.note ? ["", "Poznámka:", inquiry.note] : []),
+        "",
+        responseNote,
+        "Poptávka je nezávazná — cenu a dostupnost potvrdíme v nabídce.",
+        "",
+        "Na tento e-mail můžete rovnou odpovědět.",
+        "",
+        "Soledivino",
+    ].join("\n");
+}
+
+/** Copy for the customer. Reply-to is the shop inbox. */
+export async function sendInquiryConfirmation({
+    settings,
+    inquiry,
+    responseNote,
+}: {
+    settings: InquirySettings;
+    inquiry: InquiryPayload;
+    responseNote: string;
+}): Promise<void> {
+    await send({
+        to: inquiry.email,
+        replyTo: settings.recipientEmail,
+        subject: "Vaše poptávka — Soledivino",
+        text: buildInquiryConfirmationBody(inquiry, responseNote),
+    });
+}

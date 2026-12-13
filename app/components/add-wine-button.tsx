@@ -9,6 +9,8 @@ import { MAX_QUANTITY, clampQuantity, useWineSelection } from "../lib/wine-selec
 export type SelectableWine = {
     slug: string;
     name: string;
+    image?: string;
+    color?: string;
     bottleFormats?: string[];
 };
 
@@ -19,6 +21,8 @@ type StepperProps = {
     tone?: "light" | "dark";
     size?: "sm" | "md";
     className?: string;
+    /** Part of a joined control: no own border/radius, the parent frames it. */
+    flush?: boolean;
 };
 
 /** `− n +` with a typeable number. Going below 1 calls onChange(0) (= remove). */
@@ -28,6 +32,7 @@ export function QuantityStepper({
     label,
     tone = "light",
     size = "md",
+    flush = false,
     className,
 }: StepperProps) {
     const [draft, setDraft] = useState<string | null>(null);
@@ -53,8 +58,9 @@ export function QuantityStepper({
             role="group"
             aria-label={label}
             className={[
-                "inline-flex items-stretch overflow-hidden rounded-xl border",
-                height,
+                "inline-flex items-stretch overflow-hidden",
+                flush ? "" : "rounded-xl border",
+                flush ? "" : height,
                 dark ? "border-white/25 bg-black" : "border-black bg-white",
                 className,
             ]
@@ -216,7 +222,8 @@ export function AddWineIconButton({ wine, className }: AddWineIconButtonProps) {
                 onChange={(value) => setQuantity(wine.slug, format, value)}
                 label={`Počet lahví ${wine.name}`}
                 tone="dark"
-                className={["h-auto rounded-none border-0 border-l border-white/15", className]
+                flush
+                className={[className]
                     .filter(Boolean)
                     .join(" ")}
             />
@@ -233,7 +240,7 @@ export function AddWineIconButton({ wine, className }: AddWineIconButtonProps) {
             }}
             aria-label={`Přidat ${wine.name} do poptávky`}
             className={[
-                "flex w-14 shrink-0 cursor-pointer items-center justify-center text-white transition-colors duration-200 ease-out hover:bg-black/90",
+                "flex w-14 shrink-0 cursor-pointer items-center justify-center text-white transition-colors duration-200 hover:bg-black/90",
                 isFlashing ? "bg-[#9B7E3E]" : "bg-black",
                 className,
             ]

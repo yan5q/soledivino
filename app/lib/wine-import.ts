@@ -458,7 +458,11 @@ function allowedRegionsHint(country: CountryId): string {
     return COUNTRY_DEFINITIONS[country].regions.join(", ");
 }
 
-export function parseWineImportPayload(raw: string, existing: Product[]): ParseWineImportResult {
+export function parseWineImportPayload(
+    raw: string,
+    existing: Product[],
+    placeholderImage: string = WINE_IMPORT_PLACEHOLDER_IMAGE,
+): ParseWineImportResult {
     if (!raw.trim()) {
         return { ok: false, error: "Vložte JSON nebo nahrajte soubor." };
     }
@@ -598,11 +602,13 @@ export function parseWineImportPayload(raw: string, existing: Product[]): ParseW
             regione,
             type,
             color: asText(record.color) ? resolveColor(record.color, type) : (target?.color ?? TYPE_COLORS[type]),
-            image: optionalText(record.image) ?? target?.image ?? WINE_IMPORT_PLACEHOLDER_IMAGE,
+            image: optionalText(record.image) ?? target?.image ?? placeholderImage,
             description,
-            alcohol: parseAlcohol(record.alcohol),
-            volume: optionalText(record.volume) ?? "0.75l",
-            vintage: optionalText(record.vintage) ?? "2020",
+            // Missing key on update keeps the stored value; explicit null / "xx%" clears it.
+            alcohol: "alcohol" in record ? parseAlcohol(record.alcohol) : (target?.alcohol ?? null),
+            volume: optionalText(record.volume) ?? target?.volume ?? "0,75 l",
+            // Never invent a vintage: "NV" for non-vintage, empty when unknown.
+            vintage: optionalText(record.vintage) ?? target?.vintage ?? "",
             aroma: optionalText(record.aroma),
             tasteProfile: optionalText(record.tasteProfile),
             finish: optionalText(record.finish),
@@ -646,6 +652,29 @@ export function parseWineImportPayload(raw: string, existing: Product[]): ParseW
     return { ok: true, wines, updated, skipped, failed };
 }
 
+export const WINE_IMPORT_EXAMPLE_SPARKLING = {
+    name: "Ex-Voto 171",
+    slug: "tre-mi-la-ex-voto-171",
+    winerySlug: "tre-mi-la",
+    country: "italy",
+    region: "Itálie",
+    regione: "Emilia-Romagna",
+    type: "sparkling",
+    subType: "pet-nat",
+    grapes: ["Lambrusco di Sorbara"],
+    sweetness: "dry",
+    alcohol: null,
+    vintage: "NV",
+    editionNote: "Limitovaná edice 350 lahví",
+    availability: "on_request",
+    certifications: ["Naturální"],
+    allergens: "Obsahuje siřičitany",
+    servingTemp: "8–10 °C",
+    description: "Jemně perlivé, nefiltrované víno dokvašené v lahvi. Svěží, suché, s tóny lesních jahod.",
+    naturalCategory: "natural",
+    searchKeywords: ["petnat", "pet nat", "sumive", "šumivé", "lambrusco", "tremila"],
+};
+
 export const WINE_IMPORT_EXAMPLE = {
     name: "Barolo Bussia",
     slug: "giovanni-rosso-barolo-bussia",
@@ -658,7 +687,7 @@ export const WINE_IMPORT_EXAMPLE = {
     grapes: ["Nebbiolo"],
     sweetness: "dry",
     alcohol: "14%",
-    volume: "0.75l",
+    volume: "0,75 l",
     vintage: "2019",
     bottleFormats: ["0,75 l", "Magnum 1,5 l"],
     availability: "in_stock",
@@ -687,7 +716,7 @@ export const WINE_IMPORT_EXAMPLE = {
 };
 
 export function getWineImportExampleJson(): string {
-    return `${JSON.stringify([WINE_IMPORT_EXAMPLE], null, 2)}\n`;
+    return `${JSON.stringify([WINE_IMPORT_EXAMPLE, WINE_IMPORT_EXAMPLE_SPARKLING], null, 2)}\n`;
 }
 
 export function getWineImportPrompt(): string {
@@ -713,15 +742,15 @@ VÝSTUP
 - Stejný slug jako u existujícího vína = AKTUALIZACE (fotka a barva zůstanou). Nový slug = nové víno.
 - Klíče piš přesně anglicky (name, country, regione, …). Hodnoty popisů piš česky.
 
-POVINNÁ POLE u každého vína (všechna musí být vyplněná)
+POVINNÁ POLE u každého vína
 - name (string) — přesný název vína
 - country — přesně jedna hodnota z: ${countryIds}
 - region — český název země na kartě / detailu; musí odpovídat country (viz tabulka níže), např. "Itálie", "Španělsko", "Česko"
 - regione — přesný název správního regionu ze seznamu REGIONY níže (NE apelace typu Barolo / Chianti / Bordeaux / Rioja / Douro)
-- type — "red" | "white" | "rose" | "sparkling" | "orange" (šumivá a macerovaná vína mají vlastní typ)
-- alcohol — např. "13,5 %" nebo "14%". Pokud v podkladech chybí nebo není ověřený, použij null (NE "xx%")
-- volume — např. "0.75l". Pokud chybí, použij "0.75l"
-- vintage — ročník, např. "2021". Pokud chybí, použij "2020"
+- type — "red" | "white" | "rose" | "sparkling" | "orange" (šumivá a macerovaná/oranžová vína mají vlastní typ; jemnější rozlišení patří do subType)
+- alcohol — např. "13,5 %". Pokud v podkladech chybí, je placeholder ("xx%", "?") nebo není ověřený pro daný ročník, použij null. Na webu se pak zobrazí „upřesníme v nabídce“.
+- volume — základní objem, např. "0,75 l". Pokud chybí, použij "0,75 l"
+- vintage — ročník, např. "2021". U nonvintage vín (typicky šumivá) "NV". Pokud ročník v podkladech chybí, pole vynech — NIKDY ho nevymýšlej
 - description — krátký úvod na detail vína, 1–3 věty česky
 
 PROPOJENÍ S VINAŘSTVÍM (vyplň vždy)
@@ -733,17 +762,17 @@ KATALOGOVÁ POLE (vyplň, když to z podkladů jde; jinak pole vynech)
 - appellation — apelace, např. "Barolo DOCG", "Etna DOC", "Mosel"
 - sweetness — "dry" | "off-dry" | "semi-sweet" | "sweet" (u německých ryzlinků vždy vyplň: trocken = dry, feinherb/halbtrocken = off-dry, Kabinett/Spätlese sladké = semi-sweet/sweet)
 - subType — "pet-nat" | "metodo-classico" | "col-fondo" | "macerated" (jen pokud sedí)
-- isFeatured — true u vín označených v podkladech jako „prodávat“ / doporučené
+- isFeatured — true u vín označených v podkladech jako „prodávat“ / doporučené; jinak pole vynech
 - certifications — pole: "Demeter" | "Biodynamika" | "Bio" | "Naturální"
 - awards — pole ocenění / bodů / průvodců, např. ["Tre Bicchieri"], ["Gambero Rosso 3 bicchieri"]
 - bottleFormats — pole dostupných formátů, např. ["0,75 l", "Magnum 1,5 l"]. Pokud jen 0,75 l, vynech.
 - editionNote — limitace, např. "Limitovaná edice 350 lahví"
-- availability — "in_stock" | "on_request" (on_request = striktně alokační položka, zobrazí štítek „Na vyžádání“)
-- allergens — výchozí "Obsahuje siřičitany"
+- availability — "in_stock" | "on_request". on_request = striktně alokační položka, zobrazí štítek „Na vyžádání“. Typicky vína od Lorenzo Accomasso, Fonterenza, Flavio Roddolo, Richard Stávek a bílé od Vino di Anna — ale řiď se hlavně podklady.
+- allergens — povinný údaj na detailu; výchozí "Obsahuje siřičitany" (pokud podklady neuvádí jinak, např. vaječný bílek / kasein při čiření)
 - servingTemp — např. "16–18 °C"
 - agingPotential — např. "10+ let"
-- price — interní cena (na webu se NEZOBRAZUJE)
-- searchKeywords — pole českých i originálních synonym a variant bez diakritiky pro vyhledávání: česká jména odrůd (ryzlink, veltlín, frankovka), styl (oranžové, šumivé), formát (magnum), jméno vinaře
+- price — interní cena jako text (na webu se NEZOBRAZUJE; když ji podklady nemají, vynech)
+- searchKeywords — pole českých i originálních synonym a variant bez diakritiky pro vyhledávání: česká jména odrůd (ryzlink → Riesling, veltlín → Grüner Veltliner, frankovka → Blaufränkisch), styl (oranžové, šumivé, petnat), formát (magnum), jméno vinaře, pokud se liší od názvu vinařství (Anna Martens → Vino di Anna, Wally Viberti → Santamaria)
 
 PŘÍBĚH VÍNA (vyplň vždy, když to z podkladů jde; jinak pole úplně vynech)
 - aroma — vůně
@@ -778,7 +807,7 @@ REGIONY (pole regione — použij přesně tento řetězec)
 
 ${regionBlocks}
 
-PŘÍKLAD JEDNOHO ZÁZNAMU
-${JSON.stringify(WINE_IMPORT_EXAMPLE, null, 2)}
+PŘÍKLADY (klasické tiché víno + šumivé pet-nat bez ověřeného alkoholu)
+${JSON.stringify([WINE_IMPORT_EXAMPLE, WINE_IMPORT_EXAMPLE_SPARKLING], null, 2)}
 `;
 }

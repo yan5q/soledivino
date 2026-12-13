@@ -4,13 +4,15 @@ import Objevte from "./components/objevte";
 import WineCarousel from "./components/wine-carousel";
 import Filozofie from "./components/filozofie";
 import NasVyber from "./components/nas-vyber";
-import { getCarousel, getFeatured, getProducts } from "./lib/content";
+import { countryWineCounts, getCarousel, getFeatured, getProducts, getSiteImages } from "./lib/content";
+import { COUNTRY_ID_TO_ISO2, type CountryId } from "./lib/regions";
 
 export default async function Home() {
-    const [carousel, featured, products] = await Promise.all([
+    const [carousel, featured, products, images] = await Promise.all([
         getCarousel(),
         getFeatured(),
         getProducts(),
+        getSiteImages(),
     ]);
 
     const featuredItems = featured.map((item) => ({
@@ -21,10 +23,14 @@ export default async function Home() {
     return (
         <div>
             <Navbar />
-            <Hero />
+            <Hero image={images.homeHero} />
             <WineCarousel items={carousel} />
-            <Filozofie />
-            <Objevte />
+            <Filozofie image={images.philosophy} />
+            <Objevte
+                highlightedIso2={Object.entries(countryWineCounts(products))
+                    .filter(([, count]) => count > 0)
+                    .map(([id]) => COUNTRY_ID_TO_ISO2[id as CountryId])}
+            />
             <NasVyber items={featuredItems} />
         </div>
     );

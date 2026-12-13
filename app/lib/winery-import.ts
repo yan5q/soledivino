@@ -86,6 +86,10 @@ export function parseWineryImportPayload(
     raw: string,
     existing: Winery[],
     products: Product[],
+    placeholders: { tile: string; hero: string } = {
+        tile: WINERY_IMPORT_PLACEHOLDER_TILE,
+        hero: WINERY_IMPORT_PLACEHOLDER_HERO,
+    },
 ): ParseWineryImportResult {
     const trimmed = raw.trim();
     if (!trimmed) {
@@ -188,11 +192,11 @@ export function parseWineryImportPayload(
             tileImage:
                 optionalText(record.tileImage) ??
                 existingWinery?.tileImage ??
-                WINERY_IMPORT_PLACEHOLDER_TILE,
+                placeholders.tile,
             heroImage:
                 optionalText(record.heroImage) ??
                 existingWinery?.heroImage ??
-                WINERY_IMPORT_PLACEHOLDER_HERO,
+                placeholders.hero,
             wineSlugs: wineSlugs.length > 0 ? wineSlugs : (existingWinery?.wineSlugs ?? []),
         };
 
@@ -237,7 +241,9 @@ export function getWineryImportExampleJson(): string {
 
 export function getWineryImportPrompt(): string {
     const countries = COUNTRY_ORDER.map((id) => `"${id}" (${COUNTRY_LABELS[id]})`).join(", ");
-    const italyRegions = COUNTRY_DEFINITIONS.italy?.regions.join(", ") ?? "";
+    const regionBlocks = COUNTRY_ORDER.map(
+        (id) => `${COUNTRY_LABELS[id]} (countrySlug "${id}"):\n${COUNTRY_DEFINITIONS[id].regions.join(", ")}`,
+    ).join("\n\n");
 
     return `ÚKOL
 Z podkladů o vinařstvích vytvoř importní JSON pro katalog Soledivino.
@@ -256,26 +262,31 @@ POVINNÁ POLE u každého vinařství
 - description — 2–4 věty česky o vinařství
 
 PROPOJENÍ S MAPOU
-- regione — správní region přesně dle mapy (stejný seznam jako u vín). Itálie: ${italyRegions}
+- regione — správní region přesně dle seznamu REGIONY níže (napojení na mapu). Apelaci (Barolo, Chianti, Etna…) nepiš sem, ale do subregion. České názvy (Piemont, Toskánsko, Sicílie) převeď na tvar ze seznamu (Piemonte, Toscana, Sicilia).
 - subregion — podoblast / apelace, např. "Barolo", "Montalcino", "Etna", "Mosel"
 
 VOLITELNÁ POLE (vyplň, pokud to z podkladů víš; jinak pole úplně vynech)
 - winemaker — jméno vinaře, pokud se liší od názvu usedlosti (např. "Anna Martens" u "Vino di Anna")
 - philosophy — jednověté motto vinařství
-- website — oficiální web (jen ověřené URL, nevymýšlej)
+- website — oficiální web, celé URL s https:// (jen ověřené, nevymýšlej; když nevíš, vynech)
 - certifications — pole: "Demeter" | "Biodynamika" | "Bio" | "Naturální"
 - awards — pole ocenění / zmínek v průvodcích
-- availability — "in_stock" | "on_request" (striktně alokační vinařství = "on_request")
+- availability — "in_stock" | "on_request" (striktně alokační vinařství = "on_request", typicky Lorenzo Accomasso, Fonterenza, Flavio Roddolo, Richard Stávek — řiď se ale podklady)
 - logo — URL loga (jinak se na mřížce zobrazí název)
 - tileImage — fotka na mřížce
 - heroImage — velká fotka na detailu
 - galleryImages — pole URL fotek z vinic a sklepa
-- searchKeywords — pole synonym pro vyhledávání: jméno vinaře, varianty bez diakritiky, české názvy
+- searchKeywords — pole synonym pro vyhledávání: jméno vinaře (Anna Martens → Vino di Anna, Wally Viberti → Santamaria), varianty bez diakritiky, české názvy regionů (piemont, toskansko)
 
 Vína se k vinařství přiřazují automaticky přes pole winerySlug u vín (wines-import.json). Pole wineSlugs už není potřeba.
 
 JAZYK A TÓN
-- Popisy piš česky, klidně a věcně. Nevymýšlej fakta, která v podkladech nejsou.
+- Popisy piš česky, klidně a věcně. Bez klišé („symfonie chutí“, „unikátní terroir“). Nevymýšlej fakta, která v podkladech nejsou.
+- Klíče piš přesně anglicky. Neuváděj ceny — vinařství je nemají.
+
+REGIONY (pole regione — použij přesně tento řetězec)
+
+${regionBlocks}
 
 PŘÍKLAD JEDNOHO ZÁZNAMU
 ${JSON.stringify(WINERY_IMPORT_EXAMPLE, null, 2)}

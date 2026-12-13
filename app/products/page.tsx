@@ -3,7 +3,7 @@ import { getProducts, getWineries, wineryIndex } from "../lib/content";
 import { wineHaystack } from "../lib/search";
 import ProductsView, { type WineListMeta } from "./products-view";
 
-export const metadata: Metadata = { title: "Naše vína — Sole di Vino" };
+export const metadata: Metadata = { title: "Naše vína" };
 
 export default async function ProductsPage() {
     const [products, wineries] = await Promise.all([getProducts(), getWineries()]);

@@ -15,7 +15,7 @@ export default function ConsentFields({ purpose }: { purpose: string }) {
                     Potvrzuji, že jsem starší 18 let. <span className="text-[#C62828]">*</span>
                 </span>
             </label>
-            <p className="font-sans text-sm leading-relaxed text-black/55">
+            <p className="font-sans text-sm leading-relaxed text-black/50">
                 Odesláním formuláře berete na vědomí, že vaše údaje zpracujeme za účelem {purpose} podle{" "}
                 <Link href="/gdpr" className="underline underline-offset-2 hover:text-black">
                     zásad zpracování osobních údajů

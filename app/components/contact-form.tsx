@@ -75,7 +75,7 @@ export default function ContactForm({ defaultTopic }: { defaultTopic?: string })
                 <textarea name="message" required rows={6} className={`${fieldClassName} resize-y`} />
             </label>
 
-            <p className="font-sans text-sm text-black/55">
+            <p className="font-sans text-sm text-black/50">
                 Chcete poptat konkrétní lahve?{" "}
                 <Link href="/zadost" className="text-[#632734] underline underline-offset-2">
                     Sestavte si poptávku vín →

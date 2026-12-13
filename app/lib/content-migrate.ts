@@ -6,6 +6,7 @@ import inquirySettingsJson from "@/app/data/inquiry-settings.json";
 import wineriesJson from "@/app/data/wineries.json";
 import legalPagesJson from "@/app/data/legal-pages.json";
 import siteSettingsJson from "@/app/data/site-settings.json";
+import siteImagesJson from "@/app/data/site-images.json";
 import type {
     CarouselItem,
     Contact,
@@ -15,6 +16,7 @@ import type {
     NaturalCategory,
     Product,
     ProductionStyle,
+    SiteImages,
     SiteSettings,
     WineType,
     Winery,
@@ -233,6 +235,10 @@ export function defaultLegalPages(): LegalPages {
 
 export function defaultSiteSettings(): SiteSettings {
     return siteSettingsJson as SiteSettings;
+}
+
+export function defaultSiteImages(): SiteImages {
+    return siteImagesJson as SiteImages;
 }
 
 export function defaultWineries(): Winery[] {

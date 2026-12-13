@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import LegalPageView from "../components/legal-page";
 import { getContact, getLegalPages } from "../lib/content";
 
-export const metadata: Metadata = { title: "Zásady zpracování osobních údajů — Sole di Vino" };
+export const metadata: Metadata = { title: "Zásady zpracování osobních údajů" };
 
 export default async function GdprPage() {
     const [pages, contact] = await Promise.all([getLegalPages(), getContact()]);

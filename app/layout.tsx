@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Jost, Literata } from "next/font/google";
+import { siteUrl } from "./lib/seo";
 import Footer from "./components/footer";
 import { PageTransitionProvider } from "./components/page-transition";
 import SiteScripts from "./components/site-scripts";
+import AddedToast from "./components/added-toast";
 import { getSiteSettings } from "./lib/content";
 import { WineSelectionProvider } from "./lib/wine-selection";
 import "./globals.css";
@@ -20,8 +22,11 @@ const literata = Literata({
 });
 
 export const metadata: Metadata = {
-  title: "Sole di Vino",
+  metadataBase: siteUrl(),
+  title: { default: "Sole di Vino", template: "%s — Sole di Vino" },
   description: "Italská a evropská vína s duší slunce — nezávazná poptávka.",
+  openGraph: { siteName: "Sole di Vino", locale: "cs_CZ", type: "website" },
+  twitter: { card: "summary_large_image" },
   icons: {
     icon: "/logo.svg",
     shortcut: "/logo.svg",
@@ -48,6 +53,7 @@ export default async function RootLayout({
               <Footer />
             </div>
           </PageTransitionProvider>
+          <AddedToast />
           <SiteScripts settings={settings} />
         </WineSelectionProvider>
       </body>

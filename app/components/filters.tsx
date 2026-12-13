@@ -9,9 +9,9 @@ export function toggleValue(list: string[], value: string): string[] {
     return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
-/** Small uppercase label — same treatment as the spec rows on the wine detail. */
+/** Muted label above each filter group. */
 export function FilterLabel({ children }: { children: React.ReactNode }) {
-    return <p className={`mb-3 font-sans text-xs tracking-[0.12em] uppercase text-[#1D1D1D]/50`}>{children}</p>;
+    return <p className="mb-3 font-sans text-sm text-[#1D1D1D]/50">{children}</p>;
 }
 
 /** Underlined search field: no box, hairline rule, matches the rest of the site. */
@@ -30,7 +30,7 @@ export function SearchField({
                 viewBox="0 0 24 24"
                 fill="none"
                 aria-hidden
-                className={`h-[18px] w-[18px] shrink-0 text-[#1D1D1D]/45`}
+                className={`h-[18px] w-[18px] shrink-0 text-[#1D1D1D]/50`}
                 stroke="currentColor"
                 strokeWidth="1.6"
                 strokeLinecap="round"
@@ -44,7 +44,7 @@ export function SearchField({
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
-                className={`w-full min-w-0 bg-transparent py-2 font-serif text-lg text-[#1D1D1D] outline-none placeholder:text-[#1D1D1D]/35 placeholder:font-serif md:text-xl [&::-webkit-search-cancel-button]:hidden`}
+                className={`w-full min-w-0 bg-transparent py-2 font-serif text-lg text-[#1D1D1D] outline-none placeholder:text-[#1D1D1D]/30 placeholder:font-serif md:text-xl [&::-webkit-search-cancel-button]:hidden`}
             />
             {value ? (
                 <button
@@ -75,7 +75,7 @@ export function FilterToggle({
             type="button"
             aria-expanded={open}
             onClick={onClick}
-            className={`flex shrink-0 items-center gap-2 font-sans text-sm tracking-[0.12em] uppercase text-[#1D1D1D] transition-colors hover:text-[#632734]`}
+            className="flex shrink-0 items-center gap-2 font-sans text-base text-[#1D1D1D] transition-colors hover:text-[#632734]"
         >
             Filtrovat
             {count > 0 ? <span className="text-[#632734] tabular-nums">({count})</span> : null}
@@ -143,7 +143,7 @@ export function FacetList({
                                 <span className="min-w-0">
                                     {option.label}
                                     {option.count !== undefined ? (
-                                        <span className="ml-1.5 text-xs tabular-nums text-[#1D1D1D]/35">{option.count}</span>
+                                        <span className="ml-1.5 text-xs tabular-nums text-[#1D1D1D]/30">{option.count}</span>
                                     ) : null}
                                 </span>
                             </button>
@@ -178,7 +178,7 @@ export function FilterSummary({
 }) {
     return (
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-            <p className={`font-sans text-sm text-[#1D1D1D]/55`}>{summary}</p>
+            <p className={`font-sans text-sm text-[#1D1D1D]/50`}>{summary}</p>
             {tokens.map((token) => (
                 <button
                     key={token.key}
@@ -187,7 +187,7 @@ export function FilterSummary({
                     className={`font-sans text-sm text-[#1D1D1D] transition-colors hover:text-[#632734]`}
                     aria-label={`Zrušit filtr ${token.label}`}
                 >
-                    {token.label} <span aria-hidden className={`text-[#1D1D1D]/40`}>×</span>
+                    {token.label} <span aria-hidden className={`text-[#1D1D1D]/30`}>×</span>
                 </button>
             ))}
             {tokens.length > 1 ? (
@@ -214,4 +214,18 @@ export function countOptions(values: string[][], label: (value: string) => strin
     return [...counts.entries()]
         .map(([value, count]) => ({ value, label: label(value), count }))
         .sort((a, b) => a.label.localeCompare(b.label, "cs"));
+}
+
+/** Height + fade transition to the content's natural height (grid-rows 0fr → 1fr). */
+export function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
+    return (
+        <div
+            inert={!open}
+            className={`grid transition-[grid-template-rows,opacity] duration-500 ease-soft motion-reduce:transition-none ${
+                open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+            }`}
+        >
+            <div className="min-h-0 overflow-hidden">{children}</div>
+        </div>
+    );
 }

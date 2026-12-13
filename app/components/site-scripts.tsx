@@ -86,7 +86,7 @@ function AgeGate() {
                         <button
                             type="button"
                             onClick={() => setDeclined(false)}
-                            className="mt-8 font-sans text-sm text-black/60 underline underline-offset-4"
+                            className="mt-8 font-sans text-sm text-black/70 underline underline-offset-4"
                         >
                             Zpět
                         </button>
@@ -96,7 +96,7 @@ function AgeGate() {
                         <h2 id="age-gate-title" className="mt-4 font-serif text-3xl text-black">
                             Je vám 18 a více let?
                         </h2>
-                        <p className="mt-4 font-sans text-sm leading-relaxed text-black/60">
+                        <p className="mt-4 font-sans text-sm leading-relaxed text-black/70">
                             Web obsahuje informace o alkoholických nápojích a je určen pouze osobám starším 18 let.
                         </p>
                         <div className="mt-8 grid grid-cols-2 gap-3">
@@ -115,7 +115,7 @@ function AgeGate() {
                                 Ne
                             </button>
                         </div>
-                        <p className="mt-6 font-sans text-xs text-black/45">
+                        <p className="mt-6 font-sans text-xs text-black/50">
                             Vstupem souhlasíte s{" "}
                             <Link href="/podminky-poptavky" className="underline underline-offset-2">
                                 podmínkami
@@ -141,7 +141,7 @@ function ConsentBar({ onDecide }: { onDecide: (value: Exclude<Consent, null>) =>
             className="fixed inset-x-0 bottom-0 z-[90] border-t border-white/10 bg-black px-5 py-5 text-white sm:px-8"
         >
             <div className="mx-auto flex max-w-5xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <p className="font-sans text-sm leading-relaxed text-white/85">
+                <p className="font-sans text-sm leading-relaxed text-white">
                     Se souhlasem používáme analytické cookies (Google Analytics), abychom zjistili, která vína vás
                     zajímají. Bez souhlasu se nic neměří.{" "}
                     <Link href="/gdpr" className="underline underline-offset-2">

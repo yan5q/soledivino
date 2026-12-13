@@ -121,7 +121,7 @@ export default function WineCarousel({ items }: WineCarouselProps) {
     return (
         <section className="relative w-full md:aspect-64/25">
             <div
-                className="relative transition-colors duration-500 ease-in-out md:h-full md:overflow-hidden"
+                className="relative transition-colors duration-500 md:h-full md:overflow-hidden"
                 style={{ backgroundColor: activeWine.color }}
             >
                 <div className="pointer-events-none absolute inset-0 bg-linear-to-br from-black/10 via-transparent to-black/25" />
@@ -186,7 +186,7 @@ export default function WineCarousel({ items }: WineCarouselProps) {
 
                     <div className="px-5 pb-6 pt-5 text-white">
                         <h2 className="font-serif text-2xl leading-tight">{activeWine.name}</h2>
-                        <p className="mt-3 line-clamp-3 font-sans text-sm leading-relaxed text-white/90">
+                        <p className="mt-3 line-clamp-3 font-sans text-sm leading-relaxed text-white">
                             {activeWine.description}
                         </p>
                         <div className="mt-5 flex items-center gap-3">
@@ -199,7 +199,7 @@ export default function WineCarousel({ items }: WineCarouselProps) {
                             </ButtonLink>
                             <Link
                                 href={`/about-wine/${activeWine.productSlug}`}
-                                className="shrink-0 px-2 font-sans text-sm text-white/90 underline underline-offset-4"
+                                className="shrink-0 px-2 font-sans text-sm text-white underline underline-offset-4"
                             >
                                 Více
                             </Link>

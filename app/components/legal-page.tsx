@@ -14,8 +14,8 @@ export default function LegalPageView({ page, contact }: { page: LegalPage; cont
     return (
         <div className="min-h-screen bg-white">
             <Navbar />
-            <main className="mx-auto max-w-3xl px-6 py-16 md:px-12 md:py-20">
-                <h1 className="font-serif text-4xl text-black md:text-5xl">{page.title}</h1>
+            <main className="mx-auto max-w-3xl px-6 md:px-12 section-y">
+                <h1 className="type-h1 text-black">{page.title}</h1>
                 {updated ? (
                     <p className="mt-3 font-sans text-sm text-black/50">Platné od {updated}</p>
                 ) : null}

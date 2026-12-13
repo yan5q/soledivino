@@ -39,7 +39,7 @@ export default function Badges({
         return null;
     }
 
-    const base = "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-sans text-xs tracking-wide";
+    const base = "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-sans text-sm";
     const dark = tone === "dark";
 
     return (

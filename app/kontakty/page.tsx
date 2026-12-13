@@ -3,10 +3,10 @@ import Navbar from "@/app/components/navbar";
 import ContactForm from "@/app/components/contact-form";
 import { getContact } from "@/app/lib/content";
 
-export const metadata: Metadata = { title: "Kontakt — Sole di Vino" };
+export const metadata: Metadata = { title: "Kontakt" };
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
-    return <h2 className="font-serif text-3xl text-black md:text-4xl">{children}</h2>;
+    return <h2 className="type-h3 text-black">{children}</h2>;
 }
 
 export default async function KontaktyPage({
@@ -21,10 +21,10 @@ export default async function KontaktyPage({
         <div className="min-h-screen bg-white">
             <Navbar />
 
-            <main className="mx-auto max-w-5xl px-6 py-16 md:px-12 md:py-20">
-                <h1 className="text-center font-serif text-4xl text-black md:text-6xl">Kontakt</h1>
+            <main className="mx-auto max-w-5xl px-6 md:px-12 section-y">
+                <h1 className="type-h1 text-center text-black">Kontakt</h1>
                 {contact.intro ? (
-                    <p className="mx-auto mt-6 max-w-xl text-center font-sans text-base leading-relaxed text-black/60">
+                    <p className="mx-auto mt-6 max-w-xl text-center font-sans text-base leading-relaxed text-black/70">
                         {contact.intro}
                     </p>
                 ) : null}
@@ -32,23 +32,23 @@ export default async function KontaktyPage({
                 {/* 1. Direct contact */}
                 <section aria-label="Přímý kontakt" className="mt-14 grid gap-px overflow-hidden rounded-xl border border-black bg-black sm:grid-cols-2">
                     <a href={`mailto:${contact.email}`} className="group bg-white px-6 py-8 text-center transition-colors hover:bg-[#632734] md:px-10">
-                        <p className="font-sans text-sm uppercase tracking-[0.12em] text-black/50 group-hover:text-white/70">E-mail</p>
+                        <p className="font-sans text-sm text-black/50 group-hover:text-white/70">E-mail</p>
                         <p className="mt-2 break-words font-serif text-2xl text-black group-hover:text-white md:text-3xl">{contact.email}</p>
                     </a>
                     <a href={phoneHref} className="group bg-white px-6 py-8 text-center transition-colors hover:bg-[#632734] md:px-10">
-                        <p className="font-sans text-sm uppercase tracking-[0.12em] text-black/50 group-hover:text-white/70">Telefon</p>
+                        <p className="font-sans text-sm text-black/50 group-hover:text-white/70">Telefon</p>
                         <p className="mt-2 font-serif text-2xl text-black group-hover:text-white md:text-3xl">{contact.phone}</p>
                     </a>
                 </section>
                 {contact.responseTime ? (
-                    <p className="mt-4 text-center font-sans text-sm text-black/55">{contact.responseTime}</p>
+                    <p className="mt-4 text-center font-sans text-sm text-black/50">{contact.responseTime}</p>
                 ) : null}
 
                 {/* 2. Contact form */}
-                <section id="napiste" className="mt-20 grid scroll-mt-28 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-14">
+                <section id="napiste" className="mt-24 grid scroll-mt-28 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-14">
                     <div>
                         <SectionHeading>Napište nám</SectionHeading>
-                        <p className="mt-4 font-sans text-base leading-relaxed text-black/60">
+                        <p className="mt-4 font-sans text-base leading-relaxed text-black/70">
                             Poradíme s výběrem vína k jídlu či k příležitosti, odpovíme na obecný dotaz nebo domluvíme
                             spolupráci.
                         </p>
@@ -58,15 +58,15 @@ export default async function KontaktyPage({
 
                 {/* 3. Order process */}
                 {contact.orderSteps.length > 0 ? (
-                    <section className="mt-20">
+                    <section className="mt-24">
                         <SectionHeading>Jak probíhá objednávka</SectionHeading>
                         <ol className="mt-8 grid gap-6 md:grid-cols-3">
                             {contact.orderSteps.map((step, index) => (
                                 <li key={index} className="rounded-xl border border-black/15 p-6">
                                     <span className="font-serif text-4xl text-[#632734]">{index + 1}</span>
-                                    <h3 className="mt-3 font-serif text-xl text-black">{step.title}</h3>
+                                    <h3 className="type-h4 mt-3 text-black">{step.title}</h3>
                                     {step.text ? (
-                                        <p className="mt-2 font-sans text-base leading-relaxed text-black/65">{step.text}</p>
+                                        <p className="mt-2 font-sans text-base leading-relaxed text-black/70">{step.text}</p>
                                     ) : null}
                                 </li>
                             ))}
@@ -75,11 +75,11 @@ export default async function KontaktyPage({
                 ) : null}
 
                 {/* 4. B2B + billing */}
-                <section className="mt-20 grid gap-px overflow-hidden rounded-xl border border-black bg-black md:grid-cols-2">
+                <section className="mt-24 grid gap-px overflow-hidden rounded-xl border border-black bg-black md:grid-cols-2">
                     <div className="bg-[#1D1D1D] px-6 py-8 text-white md:px-10">
-                        <h2 className="font-serif text-2xl md:text-3xl">{contact.b2bTitle || "Gastro & B2B"}</h2>
+                        <h2 className="type-h3">{contact.b2bTitle || "Gastro & B2B"}</h2>
                         {contact.b2bText ? (
-                            <p className="mt-4 font-sans text-base leading-relaxed text-white/75">{contact.b2bText}</p>
+                            <p className="mt-4 font-sans text-base leading-relaxed text-white">{contact.b2bText}</p>
                         ) : null}
                         <a
                             href="?tema=Gastro%20%26%20spolupr%C3%A1ce#napiste"
@@ -103,7 +103,7 @@ export default async function KontaktyPage({
                             <dt className="text-black/50">Sídlo</dt>
                             <dd>{contact.address}</dd>
                         </div>
-                        {contact.registry ? <dd className="pt-2 text-sm text-black/55">{contact.registry}</dd> : null}
+                        {contact.registry ? <dd className="pt-2 text-sm text-black/50">{contact.registry}</dd> : null}
                     </dl>
                 </section>
             </main>

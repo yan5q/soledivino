@@ -13,7 +13,7 @@
 
 .hero-bg-in {
   opacity: 0;
-  animation: hero-bg-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hero-bg-in 500ms var(--ease-soft) both;
 }
 
 @keyframes panel-image-in {
@@ -40,7 +40,7 @@
 
 .panel-image-in {
   opacity: 0;
-  animation: panel-image-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: panel-image-in 500ms var(--ease-soft) both;
   animation-delay: 280ms;
 }
 
@@ -49,7 +49,7 @@
 .panel-text-in-3,
 .panel-text-in-4 {
   opacity: 0;
-  animation: panel-text-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: panel-text-in 500ms var(--ease-soft) both;
 }
 
 .panel-text-in-1 {
@@ -123,7 +123,7 @@
 }
 
 .map-tooltip-in {
-  animation: map-tooltip-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: map-tooltip-in 200ms var(--ease-soft) both;
 }
 
 @keyframes wine-sheet-backdrop-in {
@@ -145,11 +145,11 @@
 }
 
 .wine-sheet-backdrop-in {
-  animation: wine-sheet-backdrop-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wine-sheet-backdrop-in 500ms var(--ease-soft) both;
 }
 
 .wine-sheet-in {
-  animation: wine-sheet-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wine-sheet-in 500ms var(--ease-soft) both;
   will-change: transform;
 }
 

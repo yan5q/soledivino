@@ -6,7 +6,7 @@ import { getInquirySettings, getProducts, getWineries, wineryIndex } from "../li
 import { bottleFormatsOf } from "../lib/content-types";
 import { wineHaystack } from "../lib/search";
 
-export const metadata: Metadata = { title: "Poptávka vín — Sole di Vino" };
+export const metadata: Metadata = { title: "Poptávka vín" };
 
 export default async function ZadostPage({
     searchParams,
@@ -43,9 +43,9 @@ export default async function ZadostPage({
         <div className="min-h-screen bg-white">
             <Navbar />
 
-            <main className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-20">
-                <h1 className="text-center font-serif text-5xl text-black md:text-6xl">Poptávka vín</h1>
-                <p className="mx-auto mt-5 mb-14 max-w-2xl text-center font-sans text-base leading-relaxed text-black/60">
+            <main className="mx-auto max-w-6xl px-6 md:px-12 section-y">
+                <h1 className="type-h1 text-center text-black">Poptávka vín</h1>
+                <p className="mx-auto mt-5 mb-14 max-w-2xl text-center font-sans text-base leading-relaxed text-black/70">
                     Vyberte vína a počet lahví, nebo nám jen napište, co hledáte. Ozveme se s nezávaznou nabídkou —
                     ověříme dostupnost, ročník a cenu.{" "}
                     <Link href="/podminky-poptavky" className="underline underline-offset-2">

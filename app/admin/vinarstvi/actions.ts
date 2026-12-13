@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { saveProducts, saveWineries } from "@/app/lib/content-actions";
-import { getProductsRaw, getWineriesRaw } from "@/app/lib/content";
+import { getProductsRaw, getSiteImagesRaw, getWineriesRaw } from "@/app/lib/content";
 import type { Winery } from "@/app/lib/content-types";
 import { newId } from "@/app/lib/content-migrate";
 import { normalizeCertifications, optionalList, resolveAvailability } from "@/app/lib/catalog-fields";
@@ -154,8 +154,15 @@ export async function importWineriesAction(
     formData: FormData,
 ): Promise<WineryImportState> {
     const raw = String(formData.get("json") ?? "");
-    const [wineries, products] = await Promise.all([getWineriesRaw(), getProductsRaw()]);
-    const parsed = parseWineryImportPayload(raw, wineries, products);
+    const [wineries, products, images] = await Promise.all([
+        getWineriesRaw(),
+        getProductsRaw(),
+        getSiteImagesRaw(),
+    ]);
+    const parsed = parseWineryImportPayload(raw, wineries, products, {
+        tile: images.wineryTilePlaceholder,
+        hero: images.wineryHeroPlaceholder,
+    });
 
     if (!parsed.ok) {
         return { error: parsed.error };

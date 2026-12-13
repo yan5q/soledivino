@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
+    Collapse,
     FacetList,
     FilterSummary,
     FilterToggle,
@@ -13,10 +14,12 @@ import {
 } from "../components/filters";
 import { AVAILABILITY_LABELS, type Availability, type Winery } from "../lib/content-types";
 import { matchesQuery } from "../lib/search";
+import { useUrlFilters, type FilterParams } from "../lib/url-filters";
 
 export type WineryCard = Winery & { haystack: string; wineCount: number };
 
 type Filters = {
+    [key: string]: string | string[] | boolean;
     query: string;
     country: string;
     region: string;
@@ -26,6 +29,15 @@ type Filters = {
 };
 
 const EMPTY: Filters = { query: "", country: "", region: "", subregion: "", certifications: [], availability: "" };
+
+const PARAMS: FilterParams<Filters> = {
+    query: "q",
+    country: "zeme",
+    region: "region",
+    subregion: "podoblast",
+    certifications: "certifikace",
+    availability: "dostupnost",
+};
 
 function apply(wineries: WineryCard[], filters: Filters, skip?: keyof Filters): WineryCard[] {
     return wineries.filter((winery) => {
@@ -46,8 +58,7 @@ function apply(wineries: WineryCard[], filters: Filters, skip?: keyof Filters): 
 }
 
 export default function WineriesView({ wineries }: { wineries: WineryCard[] }) {
-    const [filters, setFilters] = useState<Filters>(EMPTY);
-    const update = (patch: Partial<Filters>) => setFilters((current) => ({ ...current, ...patch }));
+    const { filters, update, clear } = useUrlFilters<Filters>(EMPTY, PARAMS);
     const visible = useMemo(() => apply(wineries, filters), [wineries, filters]);
 
     const options = useMemo(() => {
@@ -67,7 +78,9 @@ export default function WineriesView({ wineries }: { wineries: WineryCard[] }) {
         };
     }, [wineries, filters]);
 
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(
+        () => Boolean(filters.country || filters.region || filters.subregion || filters.availability || filters.certifications.length),
+    );
     const single = (key: "country" | "region" | "subregion" | "availability", reset: Partial<Filters> = {}) => ({
         single: true,
         value: filters[key] ? [filters[key]] : [],
@@ -118,7 +131,7 @@ export default function WineriesView({ wineries }: { wineries: WineryCard[] }) {
                         <FilterToggle open={open} count={activeCount} onClick={() => setOpen((current) => !current)} />
                     </div>
 
-                    {open ? (
+                    <Collapse open={open}>
                         <div className="grid grid-cols-2 gap-x-8 gap-y-9 border-b border-[#1D1D1D]/10 py-8 lg:grid-cols-4">
                             <FacetList
                                 label="Země"
@@ -137,7 +150,7 @@ export default function WineriesView({ wineries }: { wineries: WineryCard[] }) {
                                 <FacetList label="Dostupnost" options={options.availability} {...single("availability")} />
                             </div>
                         </div>
-                    ) : null}
+                    </Collapse>
 
                     <div className="pt-4">
                         <FilterSummary
@@ -147,7 +160,7 @@ export default function WineriesView({ wineries }: { wineries: WineryCard[] }) {
                                     : `${visible.length} z ${wineries.length} vinařství`
                             }
                             tokens={tokens}
-                            onClear={() => setFilters(EMPTY)}
+                            onClear={clear}
                         />
                     </div>
                 </div>
@@ -170,7 +183,7 @@ export default function WineriesView({ wineries }: { wineries: WineryCard[] }) {
                                 alt=""
                                 fill
                                 priority={index < 3}
-                                className="object-cover grayscale transition-[filter] duration-500 ease-out group-hover:grayscale-0"
+                                className="object-cover grayscale transition-[filter] duration-500 group-hover:grayscale-0"
                                 sizes="(max-width: 768px) 50vw, 33vw"
                             />
                             <div className="absolute inset-0 bg-black/25 transition-colors duration-500 group-hover:bg-black/10" />
@@ -189,7 +202,7 @@ export default function WineriesView({ wineries }: { wineries: WineryCard[] }) {
                                     </span>
                                 )}
                             </div>
-                            <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-3 font-sans text-xs text-white/90 md:p-4 md:text-sm">
+                            <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-3 font-sans text-xs text-white md:p-4 md:text-sm">
                                 <span className="drop-shadow">
                                     {[winery.regione, winery.subregion].filter(Boolean).join(" · ") || winery.country}
                                 </span>

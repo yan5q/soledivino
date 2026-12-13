@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { DEFAULT_BOTTLE_FORMAT } from "./content-types";
 
 /** One line of the inquiry: a wine in a given bottle format with a quantity. */
@@ -14,10 +14,25 @@ export type SelectedWine = {
 
 export const MAX_QUANTITY = 999;
 
+/** Optional visuals for the "added" notification. */
+export type AddableWine = { slug: string; name: string; image?: string; color?: string };
+
+export type AddedNotice = {
+    id: number;
+    slug: string;
+    name: string;
+    image?: string;
+    color?: string;
+    format: string;
+    quantity: number;
+};
+
 type WineSelectionContextValue = {
+    lastAdded: AddedNotice | null;
+    dismissAdded: () => void;
     selectedWines: SelectedWine[];
     totalBottles: number;
-    addWine: (wine: { slug: string; name: string }, format?: string, quantity?: number) => void;
+    addWine: (wine: AddableWine, format?: string, quantity?: number, options?: { notify?: boolean }) => void;
     setQuantity: (slug: string, format: string, quantity: number) => void;
     removeWine: (slug: string, format: string) => void;
     clearWines: () => void;
@@ -122,6 +137,8 @@ function writeStoredWines(wines: SelectedWine[]) {
 
 export function WineSelectionProvider({ children }: { children: React.ReactNode }) {
     const selectedWines = useSyncExternalStore(subscribe, readStoredWines, () => EMPTY_WINES);
+    const [lastAdded, setLastAdded] = useState<AddedNotice | null>(null);
+    const dismissAdded = useCallback(() => setLastAdded(null), []);
 
     const setQuantity = useCallback((slug: string, format: string, quantity: number) => {
         const next = clampQuantity(quantity);
@@ -138,7 +155,18 @@ export function WineSelectionProvider({ children }: { children: React.ReactNode 
     }, []);
 
     const addWine = useCallback(
-        (wine: { slug: string; name: string }, format = DEFAULT_BOTTLE_FORMAT, quantity = 1) => {
+        (wine: AddableWine, format = DEFAULT_BOTTLE_FORMAT, quantity = 1, options?: { notify?: boolean }) => {
+            if (options?.notify !== false) {
+                setLastAdded({
+                    id: Date.now(),
+                    slug: wine.slug,
+                    name: wine.name,
+                    image: wine.image,
+                    color: wine.color,
+                    format,
+                    quantity,
+                });
+            }
             const current = readStoredWines();
             const existing = current.find((item) => item.slug === wine.slug && item.format === format);
             if (existing) {
@@ -186,6 +214,8 @@ export function WineSelectionProvider({ children }: { children: React.ReactNode 
 
     const value = useMemo(
         () => ({
+            lastAdded,
+            dismissAdded,
             selectedWines,
             totalBottles,
             addWine,
@@ -195,7 +225,7 @@ export function WineSelectionProvider({ children }: { children: React.ReactNode 
             quantityOf,
             isSelected,
         }),
-        [selectedWines, totalBottles, addWine, setQuantity, removeWine, clearWines, quantityOf, isSelected],
+        [lastAdded, dismissAdded, selectedWines, totalBottles, addWine, setQuantity, removeWine, clearWines, quantityOf, isSelected],
     );
 
     return <WineSelectionContext.Provider value={value}>{children}</WineSelectionContext.Provider>;

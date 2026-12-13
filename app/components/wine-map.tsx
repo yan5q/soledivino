@@ -196,7 +196,7 @@ export default function WineMap({ regionCountsByCountry, countryCounts }: WineMa
                                     showTooltip(countryId, label, count, event)
                                 }
                                 onMouseLeave={() => hideTooltip(countryId)}
-                                className="cursor-pointer stroke-[#EFEFEF] outline-none transition-[fill] duration-300"
+                                className="cursor-pointer stroke-[#EFEFEF] outline-none transition-[fill] duration-200"
                                 strokeWidth={0.45}
                                 style={{ fill, opacity: isActive ? 1 : 0.45 }}
                             />
@@ -248,7 +248,7 @@ export default function WineMap({ regionCountsByCountry, countryCounts }: WineMa
                 onMouseLeave={hideAllTooltips}
             >
                 {loadingRegions || !regionPaths ? (
-                    <div className="flex h-full w-full items-center justify-center font-sans text-sm text-[#1D1D1D]/45">
+                    <div className="flex h-full w-full items-center justify-center font-sans text-sm text-[#1D1D1D]/50">
                         Načítám mapu…
                     </div>
                 ) : (

@@ -1,7 +1,8 @@
 "use server";
 
-import { sendInquiryEmail, type InquiryLine } from "@/app/lib/email";
+import { sendInquiryConfirmation, sendInquiryEmail, type InquiryLine } from "@/app/lib/email";
 import {
+    getContactRaw,
     getInquirySettingsRaw,
     getProductsRaw,
     getWineriesRaw,
@@ -15,6 +16,13 @@ export type InquiryFormState = {
     success?: string;
     /** Increments on each successful send so the client can reset once. */
     sentAt?: number;
+    /** What was sent, for the confirmation screen. */
+    summary?: {
+        name: string;
+        email: string;
+        items: InquiryLine[];
+        responseTime: string;
+    };
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -113,12 +121,21 @@ export async function submitInquiryAction(
     }
 
     try {
-        await sendInquiryEmail({
-            settings,
-            inquiry: { name, email, phone, note, adviceNote, winery, items },
+        const inquiry = { name, email, phone, note, adviceNote, winery, items };
+        await sendInquiryEmail({ settings, inquiry });
+
+        const contact = await getContactRaw();
+        const responseTime = contact.responseTime || "Ozveme se vám co nejdříve.";
+        // Best effort: the shop already has the inquiry, a failed copy must not show an error.
+        await sendInquiryConfirmation({ settings, inquiry, responseNote: responseTime }).catch((error) => {
+            console.error("Inquiry confirmation e-mail failed", error);
         });
 
-        return { success: settings.successMessage, sentAt: Date.now() };
+        return {
+            success: settings.successMessage,
+            sentAt: Date.now(),
+            summary: { name, email, items, responseTime },
+        };
     } catch {
         return { error: "Odeslání se nezdařilo. Zkuste to prosím později." };
     }

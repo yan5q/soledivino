@@ -9,6 +9,7 @@ const navItems = [
     { href: "/admin/vina", label: "Vína" },
     { href: "/admin/vinarstvi", label: "Vinařství" },
     { href: "/admin/domovska-stranka", label: "Domovská stránka" },
+    { href: "/admin/obrazky", label: "Obrázky webu" },
     { href: "/admin/kontakt", label: "Kontakt" },
     { href: "/admin/poptavka", label: "Poptávka" },
     { href: "/admin/pravni", label: "Právní stránky" },
