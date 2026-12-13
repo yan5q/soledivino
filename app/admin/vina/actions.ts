@@ -14,7 +14,16 @@ import { getProductsRaw } from "@/app/lib/content";
 import { COUNTRY_DEFINITIONS, isCountryId } from "@/app/lib/regions";
 import { normalizeProduct } from "@/app/lib/product-country";
 import { parseWineImportPayload } from "@/app/lib/wine-import";
-import { toWineSlug } from "@/app/lib/wine-slug";
+import { toWineSlug, uniqueSlug } from "@/app/lib/wine-slug";
+import {
+    normalizeCertifications,
+    optionalList,
+    parseAlcohol,
+    resolveAvailability,
+    resolveSubType,
+    resolveSweetness,
+} from "@/app/lib/catalog-fields";
+import { DEFAULT_ALLERGENS } from "@/app/lib/content-types";
 
 export type WineFormState = {
     error?: string;
@@ -45,7 +54,11 @@ function optionalEnum<T extends string>(
     return allowed.has(value as T) ? (value as T) : undefined;
 }
 
-function parseWineForm(formData: FormData, existing?: Product): Product | null {
+function parseWineForm(
+    formData: FormData,
+    products: Product[],
+    existing?: Product,
+): Product | null {
     const name = String(formData.get("name") ?? "").trim();
     const countryRaw = String(formData.get("country") ?? "").trim();
     const country: CountryId = isCountryId(countryRaw) ? countryRaw : "italy";
@@ -73,9 +86,16 @@ function parseWineForm(formData: FormData, existing?: Product): Product | null {
         return null;
     }
 
+    const winerySlug = optionalText(formData, "winerySlug");
+    const requestedSlug = toWineSlug(optionalText(formData, "slug") ?? name);
+    const taken = new Set(
+        products.filter((product) => product.id !== existing?.id).map((product) => product.slug),
+    );
+    const slug = uniqueSlug(requestedSlug || toWineSlug(name), taken, winerySlug);
+
     return normalizeProduct({
         id: existing?.id ?? newId(),
-        slug: toWineSlug(name),
+        slug,
         name,
         country,
         region,
@@ -84,7 +104,7 @@ function parseWineForm(formData: FormData, existing?: Product): Product | null {
         color,
         image,
         description,
-        alcohol: alcohol || "xx%",
+        alcohol: parseAlcohol(alcohol),
         volume: volume || "0.75l",
         vintage: vintage || "2020",
         aroma: optionalText(formData, "aroma"),
@@ -98,6 +118,22 @@ function parseWineForm(formData: FormData, existing?: Product): Product | null {
         winemakerPhilosophy: optionalText(formData, "winemakerPhilosophy"),
         emotionalTrace: optionalText(formData, "emotionalTrace"),
         pairing: optionalText(formData, "pairing"),
+        winerySlug,
+        grapes: optionalList(formData.get("grapes")),
+        appellation: optionalText(formData, "appellation"),
+        sweetness: resolveSweetness(formData.get("sweetness")),
+        subType: resolveSubType(formData.get("subType")),
+        isFeatured: formData.get("isFeatured") === "on",
+        allergens: optionalText(formData, "allergens") ?? DEFAULT_ALLERGENS,
+        servingTemp: optionalText(formData, "servingTemp"),
+        agingPotential: optionalText(formData, "agingPotential"),
+        certifications: normalizeCertifications(formData.get("certifications")),
+        awards: optionalList(formData.get("awards")),
+        bottleFormats: optionalList(formData.get("bottleFormats")),
+        editionNote: optionalText(formData, "editionNote"),
+        availability: resolveAvailability(formData.get("availability")),
+        price: optionalText(formData, "price"),
+        searchKeywords: optionalList(formData.get("searchKeywords")),
     });
 }
 
@@ -105,12 +141,12 @@ export async function createWineAction(
     _prevState: WineFormState,
     formData: FormData,
 ): Promise<WineFormState> {
-    const wine = parseWineForm(formData);
+    const products = await getProductsRaw();
+    const wine = parseWineForm(formData, products);
     if (!wine) {
         return { error: "Vyplňte všechna povinná pole." };
     }
 
-    const products = await getProductsRaw();
     await saveProducts([...products, wine]);
     redirect(`/admin/vina/${wine.id}?saved=1`);
 }
@@ -127,7 +163,7 @@ export async function updateWineAction(
         return { error: "Víno nebylo nalezeno." };
     }
 
-    const wine = parseWineForm(formData, existing);
+    const wine = parseWineForm(formData, products, existing);
     if (!wine) {
         return { error: "Vyplňte všechna povinná pole." };
     }
@@ -164,7 +200,7 @@ export async function importWinesAction(
         return { error: parsed.error };
     }
 
-    if (parsed.wines.length === 0) {
+    if (parsed.wines.length === 0 && parsed.updated.length === 0) {
         return {
             error: "Nepodařilo se importovat žádné víno.",
             skipped: parsed.skipped,
@@ -172,11 +208,16 @@ export async function importWinesAction(
         };
     }
 
-    await saveProducts([...products, ...parsed.wines]);
+    const updatesById = new Map(parsed.updated.map((wine) => [wine.id, wine]));
+    const merged = products.map((product) => updatesById.get(product.id) ?? product);
+    await saveProducts([...merged, ...parsed.wines]);
 
-    const count = parsed.wines.length;
-    const countLabel =
-        count === 1 ? "1 víno" : count >= 2 && count <= 4 ? `${count} vína` : `${count} vín`;
+    const created = parsed.wines.length;
+    const changed = parsed.updated.length;
+    const count = created + changed;
+    const createdLabel =
+        created === 1 ? "1 nové víno" : created >= 2 && created <= 4 ? `${created} nová vína` : `${created} nových vín`;
+    const countLabel = changed ? `${createdLabel}, aktualizováno ${changed}` : createdLabel;
     const skippedCount = parsed.skipped.length;
     const failedCount = parsed.failed.length;
     const extra =

@@ -3,5 +3,25 @@
   "email": "info@soledivino.cz",
   "phone": "+420 000 000 000",
   "address": "Ulice 123, 110 00 Praha",
-  "ico": "00000000"
+  "ico": "00000000",
+  "dic": "CZ00000000",
+  "registry": "Zapsáno v obchodním rejstříku vedeném Městským soudem v Praze, oddíl C, vložka 000000",
+  "intro": "Máte dotaz k našim vínům, chcete poradit s výběrem nebo řešíte spolupráci? Ozvěte se nám — rádi vám poradíme.",
+  "responseTime": "Odpovídáme obvykle do 24 hodin v pracovní dny.",
+  "orderSteps": [
+    {
+      "title": "Výběr vín či dotaz",
+      "text": "Naklikejte vína do poptávky, nebo nám napište, jaký styl či příležitost hledáte."
+    },
+    {
+      "title": "Potvrzení dostupnosti, ročníku a ceny",
+      "text": "Ozveme se s nezávaznou nabídkou — ověříme dostupnost, aktuální ročník a cenu."
+    },
+    {
+      "title": "Zabalení a doručení",
+      "text": "Víno zabalíme do speciálních kartonů a doručíme kurýrem, případně předáme osobně."
+    }
+  ],
+  "b2bTitle": "Gastro & B2B spolupráce",
+  "b2bText": "Pro restaurace, vinotéky a firemní klienty připravujeme individuální nabídku včetně alokačních vín. Napište nám a domluvíme se."
 }

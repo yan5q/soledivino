@@ -1,6 +1,13 @@
 import type { Product, Winery } from "./content-types";
 import { newId } from "./content-migrate";
-import { COUNTRY_LABELS, COUNTRY_ORDER } from "./regions";
+import {
+    normalizeCertifications,
+    optionalList,
+    resolveAvailability,
+    toStringList,
+} from "./catalog-fields";
+import { COUNTRY_DEFINITIONS, COUNTRY_LABELS, COUNTRY_ORDER } from "./regions";
+import { inferCountryFromRegion, resolveCountry, resolveRegion } from "./wine-import";
 import { findWineBySlug, toWineSlug } from "./wine-slug";
 
 export const WINERY_IMPORT_MAX_ITEMS = 100;
@@ -131,20 +138,51 @@ export function parseWineryImportPayload(
         }
         seenInPayload.add(slug);
 
-        const country = asText(record.country);
         const description = asText(record.description);
-        if (!country || !description) {
-            failed.push({ index, name, message: "Vyplňte zemi a popis." });
+        const countrySlug =
+            resolveCountry(record.countrySlug) ??
+            resolveCountry(record.country) ??
+            inferCountryFromRegion(record.regione);
+        if (!countrySlug || !description) {
+            failed.push({
+                index,
+                name,
+                message: countrySlug ? "Vyplňte popis." : "Neznámá nebo chybějící země (country).",
+            });
             return;
+        }
+
+        let regione: string | undefined;
+        if (asText(record.regione)) {
+            regione = resolveRegion(countrySlug, record.regione) ?? undefined;
+            if (!regione) {
+                skipped.push({
+                    index,
+                    name,
+                    message: `Neznámý region „${asText(record.regione)}“ pro ${COUNTRY_LABELS[countrySlug]} — region nevyplněn.`,
+                });
+            }
         }
 
         const wineSlugs = parseWineSlugs(record.wineSlugs, products, index, name, skipped);
         const existingWinery = bySlug.get(slug);
+        const galleryImages = toStringList(record.galleryImages);
         const winery: Winery = {
             id: existingWinery?.id ?? newId(),
             slug,
             name,
-            country,
+            country: COUNTRY_LABELS[countrySlug],
+            countrySlug,
+            regione: regione ?? existingWinery?.regione,
+            subregion: optionalText(record.subregion),
+            winemaker: optionalText(record.winemaker),
+            philosophy: optionalText(record.philosophy),
+            website: optionalText(record.website),
+            galleryImages: galleryImages.length > 0 ? galleryImages : existingWinery?.galleryImages,
+            certifications: normalizeCertifications(record.certifications),
+            awards: optionalList(record.awards),
+            availability: resolveAvailability(record.availability),
+            searchKeywords: optionalList(record.searchKeywords),
             description,
             logo: optionalText(record.logo) ?? existingWinery?.logo,
             tileImage:
@@ -155,7 +193,7 @@ export function parseWineryImportPayload(
                 optionalText(record.heroImage) ??
                 existingWinery?.heroImage ??
                 WINERY_IMPORT_PLACEHOLDER_HERO,
-            wineSlugs,
+            wineSlugs: wineSlugs.length > 0 ? wineSlugs : (existingWinery?.wineSlugs ?? []),
         };
 
         if (existingWinery) {
@@ -173,14 +211,24 @@ export function parseWineryImportPayload(
 }
 
 export const WINERY_IMPORT_EXAMPLE = {
-    name: "Antinori",
-    slug: "antinori",
+    name: "Giovanni Rosso",
+    slug: "giovanni-rosso",
     country: "Itálie",
+    countrySlug: "italy",
+    regione: "Piemonte",
+    subregion: "Barolo",
+    winemaker: "Davide Rosso",
+    philosophy: "Víno se dělá ve vinici, sklep jen nepřekáží.",
+    website: "https://www.giovannirosso.com",
+    certifications: ["Bio"],
+    awards: ["Tre Bicchieri"],
+    availability: "in_stock",
     description:
-        "Marchesi Antinori patří k nejstarším rodinným vinařstvím na světě. Sídlo má v Toskánsku.",
+        "Rodinné vinařství v Serralunga d'Alba, které pracuje s historickými crus Barola.",
     tileImage: "/hero.png",
     heroImage: "/main-objevte.jpg",
-    wineSlugs: ["barolo-bussia", "amarone", "costadoro-marche-rosso"],
+    galleryImages: [],
+    searchKeywords: ["davide rosso", "serralunga", "barolo"],
 };
 
 export function getWineryImportExampleJson(): string {
@@ -188,7 +236,8 @@ export function getWineryImportExampleJson(): string {
 }
 
 export function getWineryImportPrompt(): string {
-    const countries = COUNTRY_ORDER.map((id) => `"${COUNTRY_LABELS[id]}"`).join(", ");
+    const countries = COUNTRY_ORDER.map((id) => `"${id}" (${COUNTRY_LABELS[id]})`).join(", ");
+    const italyRegions = COUNTRY_DEFINITIONS.italy?.regions.join(", ") ?? "";
 
     return `ÚKOL
 Z podkladů o vinařstvích vytvoř importní JSON pro katalog Soledivino.
@@ -197,19 +246,33 @@ VÝSTUP
 - Vrať POUZE validní JSON — nic jiného. Žádný komentář, žádný úvod, žádné markdown plotýnky (\`\`\`).
 - Kořen je pole objektů: [ { ... }, { ... } ]
 - Kódování UTF-8. Soubor pojmenuj wineries-import.json.
-- Nepřidávej pole id — to doplníme my.
+- Nepřidávej pole id — to doplníme my. Stejný slug jako existující vinařství = aktualizace.
 
 POVINNÁ POLE u každého vinařství
 - name (string) — název vinařství
-- country — český název země na detailu, přesně jedna z: ${countries}
+- slug — URL část, malými písmeny bez diakritiky, např. "giovanni-rosso". Na tento slug odkazují vína polem winerySlug — musí sedět.
+- country — český název země, např. "Itálie" (stejné jako pole region u vín)
+- countrySlug — id země shodné s polem country u vín, jedno z: ${countries}
 - description — 2–4 věty česky o vinařství
 
+PROPOJENÍ S MAPOU
+- regione — správní region přesně dle mapy (stejný seznam jako u vín). Itálie: ${italyRegions}
+- subregion — podoblast / apelace, např. "Barolo", "Montalcino", "Etna", "Mosel"
+
 VOLITELNÁ POLE (vyplň, pokud to z podkladů víš; jinak pole úplně vynech)
-- slug — URL část, např. "antinori". Pokud chybí, vytvoří se z názvu.
+- winemaker — jméno vinaře, pokud se liší od názvu usedlosti (např. "Anna Martens" u "Vino di Anna")
+- philosophy — jednověté motto vinařství
+- website — oficiální web (jen ověřené URL, nevymýšlej)
+- certifications — pole: "Demeter" | "Biodynamika" | "Bio" | "Naturální"
+- awards — pole ocenění / zmínek v průvodcích
+- availability — "in_stock" | "on_request" (striktně alokační vinařství = "on_request")
 - logo — URL loga (jinak se na mřížce zobrazí název)
 - tileImage — fotka na mřížce
 - heroImage — velká fotka na detailu
-- wineSlugs — pole slugů existujících vín v katalogu, v pořadí na detailu
+- galleryImages — pole URL fotek z vinic a sklepa
+- searchKeywords — pole synonym pro vyhledávání: jméno vinaře, varianty bez diakritiky, české názvy
+
+Vína se k vinařství přiřazují automaticky přes pole winerySlug u vín (wines-import.json). Pole wineSlugs už není potřeba.
 
 JAZYK A TÓN
 - Popisy piš česky, klidně a věcně. Nevymýšlej fakta, která v podkladech nejsou.

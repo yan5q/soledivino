@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ButtonLink } from "@/app/components/button";
-import { getWineriesRaw } from "@/app/lib/content";
+import { getProductsRaw, getWineriesRaw, winesForWinery } from "@/app/lib/content";
 import DeleteWineButton from "@/app/admin/components/delete-wine-button";
 import { deleteWineryAction } from "@/app/admin/vinarstvi/actions";
 
 export default async function AdminWineriesPage() {
-    const wineries = await getWineriesRaw();
+    const [wineries, products] = await Promise.all([getWineriesRaw(), getProductsRaw()]);
+    const wineCount = (winery: (typeof wineries)[number]) => winesForWinery(winery, products).length;
 
     return (
         <div>
@@ -47,7 +48,7 @@ export default async function AdminWineriesPage() {
                                 </p>
                                 <p className="mt-1 font-sans text-sm text-black/70">{winery.country}</p>
                                 <p className="mt-0.5 font-sans text-sm text-black/50">
-                                    {winery.wineSlugs.length} vín
+                                    {wineCount(winery)} vín
                                 </p>
                             </div>
                         </div>
@@ -105,7 +106,7 @@ export default async function AdminWineriesPage() {
                                 <td className="px-4 py-3 font-sans text-sm text-black">{winery.name}</td>
                                 <td className="px-4 py-3 font-sans text-sm text-black/70">{winery.country}</td>
                                 <td className="px-4 py-3 font-sans text-sm text-black/70">
-                                    {winery.wineSlugs.length}
+                                    {wineCount(winery)}
                                 </td>
                                 <td className="px-4 py-3">
                                     <div className="flex flex-wrap items-center gap-3">

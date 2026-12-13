@@ -1,4 +1,5 @@
-import type { Product } from "./content-types";
+import { parseAlcohol } from "./catalog-fields";
+import type { Product, Winery } from "./content-types";
 import {
     COUNTRY_DEFINITIONS,
     COUNTRY_LABELS,
@@ -81,6 +82,30 @@ export function normalizeProduct(product: Product): Product {
         country,
         regione,
         region,
+        alcohol: parseAlcohol(product.alcohol),
+    };
+}
+
+/** Unify winery country (Czech label + countrySlug id) and regione with the registry. */
+export function normalizeWinery(winery: Winery): Winery {
+    const countrySlug =
+        resolveCountryId(winery.countrySlug) ??
+        resolveCountryId(winery.country) ??
+        inferCountryFromRegione(winery.regione) ??
+        undefined;
+
+    const regione =
+        countrySlug && winery.regione
+            ? (resolveRegione(countrySlug, winery.regione) ?? winery.regione)
+            : winery.regione || undefined;
+
+    return {
+        ...winery,
+        country: countrySlug ? COUNTRY_LABELS[countrySlug] : winery.country,
+        countrySlug,
+        regione,
+        logo: winery.logo || undefined,
+        wineSlugs: winery.wineSlugs ?? [],
     };
 }
 

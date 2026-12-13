@@ -19,12 +19,22 @@ const sections = [
     {
         href: "/admin/kontakt",
         title: "Kontakt",
-        description: "Kontaktní údaje zobrazené na stránce Kontakty.",
+        description: "Údaje provozovatele, stránka Kontakt, postup objednávky a B2B blok.",
     },
     {
         href: "/admin/poptavka",
         title: "Poptávka",
-        description: "Nastavení formuláře poptávky vín a doručení e-mailů.",
+        description: "Nastavení formuláře poptávky vín, kontaktního formuláře a doručení e-mailů.",
+    },
+    {
+        href: "/admin/pravni",
+        title: "Právní stránky",
+        description: "Texty GDPR a Podmínek poptávky a dodání.",
+    },
+    {
+        href: "/admin/nastaveni",
+        title: "Nastavení webu",
+        description: "Ověření věku 18+ a analytika (Plausible / Umami / GA4 s cookie lištou).",
     },
 ];
 

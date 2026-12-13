@@ -1,14 +1,28 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddWineButton from "@/app/components/add-wine-button";
+import Badges from "@/app/components/badges";
 import Navbar from "@/app/components/navbar";
-import { getProducts } from "@/app/lib/content";
+import WineTiles from "@/app/components/wine-tiles";
+import {
+    getProducts,
+    getWineries,
+    similarWines,
+    wineryForWine,
+    winesForWinery,
+} from "@/app/lib/content";
 import type { Product } from "@/app/lib/content-types";
 import {
+    DEFAULT_ALLERGENS,
     NATURAL_CATEGORY_LABELS,
     PRODUCTION_STYLE_LABELS,
+    SWEETNESS_LABELS,
     WINE_TYPE_LABELS,
+    bottleFormatsOf,
+    subTypeLabel,
 } from "@/app/lib/content-types";
+import { COUNTRY_LABELS } from "@/app/lib/regions";
 import { findWineBySlug } from "@/app/lib/wine-slug";
 
 export const dynamicParams = true;
@@ -67,15 +81,22 @@ export default async function WineDetailPage({
     params: Promise<{ slug: string }>;
 }) {
     const { slug } = await params;
-    const products = await getProducts();
+    const [products, wineries] = await Promise.all([getProducts(), getWineries()]);
     const wine = findWineBySlug(products, slug);
 
     if (!wine) {
         notFound();
     }
 
-    const regionLabel = wine.name === "Barolo Bussia" ? "Piemonte - Bussia" : wine.region;
-    const typeLabel = WINE_TYPE_LABELS[wine.type];
+    const winery = wineryForWine(wine, wineries);
+    const siblings = winery ? winesForWinery(winery, products).filter((other) => other.id !== wine.id) : [];
+    const similar = similarWines(wine, products, new Set(siblings.map((other) => other.id)));
+
+    const regionLabel = [wine.regione, winery?.subregion].filter(Boolean).join(" — ");
+    const typeLabel = wine.subType
+        ? `${WINE_TYPE_LABELS[wine.type]} · ${subTypeLabel(wine.subType)}`
+        : WINE_TYPE_LABELS[wine.type];
+    const formats = bottleFormatsOf(wine);
     const showNarrative = wineHasNarrative(wine);
     const hasSensory = hasText(wine.aroma) || hasText(wine.tasteProfile) || hasText(wine.finish);
     const hasOrigin =
@@ -113,9 +134,25 @@ export default async function WineDetailPage({
                         <h1 className="panel-text-in-1 break-words font-serif text-4xl text-[#1D1D1D] md:text-6xl">
                             {wine.name}
                         </h1>
-                        <p className="panel-text-in-2 mt-2 break-words font-serif text-2xl text-[#1D1D1D] md:text-3xl">
+                        {winery ? (
+                            <Link
+                                href={`/vinarstvi/${winery.slug}`}
+                                className="panel-text-in-2 mt-2 block break-words font-serif text-2xl text-[#632734] underline-offset-4 hover:underline md:text-3xl"
+                            >
+                                {winery.name}
+                            </Link>
+                        ) : null}
+                        <p className="panel-text-in-2 mt-2 break-words font-serif text-xl text-[#1D1D1D]/70 md:text-2xl">
                             {wine.region}
+                            {wine.regione ? ` · ${wine.regione}` : ""}
                         </p>
+                        <Badges
+                            className="panel-text-in-3 mt-5 justify-center md:justify-start"
+                            certifications={wine.certifications}
+                            awards={wine.awards}
+                            availability={wine.availability}
+                            featured={wine.isFeatured}
+                        />
                         <p className="panel-text-in-3 mx-auto mt-8 max-w-[520px] text-lg leading-relaxed text-[#1D1D1D] md:mx-0">
                             {wine.description}
                         </p>
@@ -140,18 +177,37 @@ export default async function WineDetailPage({
                             </div>
                         )}
 
+                        {wine.editionNote ? (
+                            <p className="panel-text-in-3 mt-6 font-serif text-lg text-[#632734] italic">
+                                {wine.editionNote}
+                            </p>
+                        ) : null}
+
                         <AddWineButton
-                            wineName={wine.name}
-                            className="panel-text-in-4 mx-auto mt-10 h-12 w-full max-w-[320px] rounded-md text-xl font-semibold md:mx-0"
+                            wine={{ slug: wine.slug, name: wine.name, bottleFormats: wine.bottleFormats }}
+                            className="panel-text-in-4 mt-10"
                         />
+                        {wine.availability === "on_request" ? (
+                            <p className="mt-3 font-sans text-sm text-[#1D1D1D]/60">
+                                Alokační víno — dostupnost potvrdíme individuálně.
+                            </p>
+                        ) : null}
                     </div>
 
                     <dl className="panel-text-in-3 self-center text-left">
-                        <SpecRow label="Region" value={regionLabel} />
+                        {winery ? <SpecRow label="Vinařství" value={winery.name} /> : null}
+                        <SpecRow label="Země původu" value={COUNTRY_LABELS[wine.country] ?? wine.region} />
+                        {regionLabel ? <SpecRow label="Region" value={regionLabel} /> : null}
+                        {wine.appellation ? <SpecRow label="Apelace" value={wine.appellation} /> : null}
+                        {wine.grapes?.length ? <SpecRow label="Odrůdy" value={wine.grapes.join(", ")} /> : null}
                         <SpecRow label="Typ" value={typeLabel} />
-                        <SpecRow label="Alkohol" value={wine.alcohol} />
-                        <SpecRow label="Objem" value={wine.volume} />
+                        {wine.sweetness ? <SpecRow label="Cukr" value={SWEETNESS_LABELS[wine.sweetness]} /> : null}
                         <SpecRow label="Ročník" value={wine.vintage} />
+                        <SpecRow label="Alkohol" value={wine.alcohol ?? "upřesníme v nabídce"} />
+                        <SpecRow label="Objem" value={formats.join(" / ")} />
+                        {wine.servingTemp ? <SpecRow label="Servírování" value={wine.servingTemp} /> : null}
+                        {wine.agingPotential ? <SpecRow label="Potenciál zrání" value={wine.agingPotential} /> : null}
+                        <SpecRow label="Alergeny" value={wine.allergens || DEFAULT_ALLERGENS} />
                     </dl>
                 </section>
 
@@ -219,6 +275,39 @@ export default async function WineDetailPage({
                                     ) : null}
                                 </div>
                             ) : null}
+                        </div>
+                    </section>
+                ) : null}
+
+                {siblings.length > 0 && winery ? (
+                    <section className="border-t border-[#1D1D1D]/10 bg-white py-16 md:py-20">
+                        <div className="mx-auto w-full max-w-7xl px-6 md:px-12">
+                            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                                <h2 className="font-serif text-3xl text-[#1D1D1D] md:text-4xl">
+                                    Další vína z vinařství {winery.name}
+                                </h2>
+                                <Link
+                                    href={`/vinarstvi/${winery.slug}`}
+                                    className="font-sans text-sm text-[#1D1D1D] underline underline-offset-4"
+                                >
+                                    O vinařství
+                                </Link>
+                            </div>
+                            <WineTiles wines={siblings.slice(0, 6)} />
+                        </div>
+                    </section>
+                ) : null}
+
+                {similar.length > 0 ? (
+                    <section className="border-t border-[#1D1D1D]/10 py-16 md:py-20">
+                        <div className="mx-auto w-full max-w-7xl px-6 md:px-12">
+                            <h2 className="mb-8 font-serif text-3xl text-[#1D1D1D] md:text-4xl">Podobná vína</h2>
+                            <WineTiles
+                                wines={similar}
+                                subtitle={(other) =>
+                                    [other.grapes?.join(", "), other.regione].filter(Boolean).join(" · ") || undefined
+                                }
+                            />
                         </div>
                     </section>
                 ) : null}

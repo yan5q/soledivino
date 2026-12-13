@@ -3,20 +3,105 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { AddWineIconButton } from "../components/add-wine-button";
+import Badges from "../components/badges";
 import { Button } from "../components/button";
+import {
+    FacetList,
+    FilterSummary,
+    FilterToggle,
+    SearchField,
+    countOptions,
+    type ActiveToken,
+    type Option,
+} from "../components/filters";
 import Navbar from "../components/navbar";
 import { usePageTransition } from "../components/page-transition";
-import type { Product } from "../lib/content-types";
+import {
+    NATURAL_CATEGORY_LABELS,
+    SWEETNESS_LABELS,
+    type NaturalCategory,
+    type Product,
+    type Sweetness,
+} from "../lib/content-types";
+import { matchesQuery } from "../lib/search";
 import { findWineBySlug } from "../lib/wine-slug";
 import {
     COUNTRY_LABELS,
+    COUNTRY_ORDER,
     parseCountryId,
     regionLabelForSlug,
     toRegionSlug,
+    type CountryId,
 } from "../lib/regions";
-import type { CountryId } from "../lib/regions";
+
+export type WineListMeta = Record<string, { wineryName?: string; winerySlug?: string; haystack: string }>;
+
+type StyleKey = "red" | "white" | "rose" | "sparkling" | "orange";
+
+const STYLE_LABELS: Record<StyleKey, string> = {
+    red: "Červené",
+    white: "Bílé",
+    rose: "Růžové",
+    sparkling: "Šumivé / Pet-Nat",
+    orange: "Oranžové / macerované",
+};
+
+const SPARKLING_SUBTYPES = new Set(["pet-nat", "metodo-classico", "col-fondo"]);
+
+function wineStyles(wine: Product): StyleKey[] {
+    const styles = new Set<StyleKey>([wine.type]);
+    if (wine.subType && SPARKLING_SUBTYPES.has(wine.subType)) styles.add("sparkling");
+    if (wine.subType === "macerated" || wine.naturalCategory === "orange") styles.add("orange");
+    return [...styles];
+}
+
+type Filters = {
+    query: string;
+    styles: string[];
+    country: string;
+    region: string;
+    grapes: string[];
+    approach: string;
+    certifications: string[];
+    sweetness: string[];
+    featuredOnly: boolean;
+};
+
+function activeFilterCount(filters: Filters): number {
+    return (
+        filters.styles.length +
+        (filters.country ? 1 : 0) +
+        (filters.region ? 1 : 0) +
+        filters.grapes.length +
+        (filters.approach ? 1 : 0) +
+        filters.certifications.length +
+        filters.sweetness.length +
+        (filters.featuredOnly ? 1 : 0)
+    );
+}
+
+function applyFilters(products: Product[], meta: WineListMeta, filters: Filters, skip?: keyof Filters): Product[] {
+    return products.filter((wine) => {
+        if (skip !== "query" && filters.query && !matchesQuery(meta[wine.id]?.haystack ?? "", filters.query)) return false;
+        if (skip !== "styles" && filters.styles.length && !wineStyles(wine).some((style) => filters.styles.includes(style))) return false;
+        if (skip !== "country" && filters.country && wine.country !== filters.country) return false;
+        if (skip !== "region" && filters.region && toRegionSlug(wine.regione) !== filters.region) return false;
+        if (skip !== "grapes" && filters.grapes.length && !(wine.grapes ?? []).some((grape) => filters.grapes.includes(grape))) return false;
+        if (skip !== "approach" && filters.approach && wine.naturalCategory !== filters.approach) return false;
+        if (
+            skip !== "certifications" &&
+            filters.certifications.length &&
+            !(wine.certifications ?? []).some((item) => filters.certifications.includes(item))
+        ) {
+            return false;
+        }
+        if (skip !== "sweetness" && filters.sweetness.length && !(wine.sweetness && filters.sweetness.includes(wine.sweetness))) return false;
+        if (skip !== "featuredOnly" && filters.featuredOnly && !wine.isFeatured) return false;
+        return true;
+    });
+}
 
 const WINES_PER_ROW = 3;
 
@@ -30,36 +115,121 @@ function chunkWines(items: Product[], size: number) {
 
 function ProductsPageContent({
     products,
+    meta,
     initialWine,
 }: {
     products: Product[];
+    meta: WineListMeta;
     initialWine: Product | null;
 }) {
     const { navigate } = usePageTransition();
     const searchParams = useSearchParams();
-    const regionSlug = searchParams.get("region");
+    const regionParam = searchParams.get("region") ?? "";
     const countryParam = parseCountryId(searchParams.get("country"));
-    // Legacy ?region= without country → treat as Italy
-    const filterCountry: CountryId | null = regionSlug
-        ? (countryParam ?? "italy")
-        : null;
 
-    const visibleWines =
-        regionSlug && filterCountry
-            ? products.filter(
-                  (wine) =>
-                      (wine.country ?? "italy") === filterCountry &&
-                      toRegionSlug(wine.regione) === regionSlug,
-              )
-            : products;
+    const emptyFilters: Filters = {
+        query: "",
+        styles: [],
+        country: "",
+        region: "",
+        grapes: [],
+        approach: "",
+        certifications: [],
+        sweetness: [],
+        featuredOnly: false,
+    };
+    const [filters, setFilters] = useState<Filters>(() => ({
+        ...emptyFilters,
+        query: searchParams.get("q") ?? "",
+        // Legacy ?region= without country → treat as Italy
+        country: countryParam ?? (regionParam ? "italy" : ""),
+        region: regionParam,
+    }));
+    const [filtersOpen, setFiltersOpen] = useState(activeFilterCount(filters) > 0);
+    const update = (patch: Partial<Filters>) => setFilters((current) => ({ ...current, ...patch }));
 
-    const regionLabel =
-        regionSlug && filterCountry
-            ? visibleWines[0]?.regione ??
-              regionLabelForSlug(filterCountry, regionSlug) ??
-              regionSlug
-            : null;
-    const countryLabel = filterCountry ? COUNTRY_LABELS[filterCountry] : null;
+    const visibleWines = useMemo(() => applyFilters(products, meta, filters), [products, meta, filters]);
+
+    // Facet options count within the other active filters, so numbers stay honest.
+    const options = useMemo(() => {
+        const within = (skip: keyof Filters) => applyFilters(products, meta, filters, skip);
+        const countryWines = within("country");
+        const regionWines = within("region").filter((wine) => !filters.country || wine.country === filters.country);
+        return {
+            styles: countOptions(within("styles").map(wineStyles), (value) => STYLE_LABELS[value as StyleKey]).sort(
+                (a, b) => Object.keys(STYLE_LABELS).indexOf(a.value) - Object.keys(STYLE_LABELS).indexOf(b.value),
+            ),
+            countries: countOptions(countryWines.map((wine) => [wine.country]), (value) =>
+                COUNTRY_LABELS[value as CountryId] ?? value,
+            ).sort((a, b) => COUNTRY_ORDER.indexOf(a.value as CountryId) - COUNTRY_ORDER.indexOf(b.value as CountryId)),
+            regions: filters.country
+                ? countOptions(regionWines.map((wine) => [toRegionSlug(wine.regione)]), (value) =>
+                      regionLabelForSlug(filters.country as CountryId, value) ?? value,
+                  )
+                : [],
+            grapes: countOptions(within("grapes").map((wine) => wine.grapes ?? [])),
+            approach: countOptions(
+                within("approach").map((wine) => (wine.naturalCategory ? [wine.naturalCategory] : [])),
+                (value) => NATURAL_CATEGORY_LABELS[value as NaturalCategory] ?? value,
+            ),
+            certifications: countOptions(within("certifications").map((wine) => wine.certifications ?? [])),
+            sweetness: countOptions(
+                within("sweetness").map((wine) => (wine.sweetness ? [wine.sweetness] : [])),
+                (value) => SWEETNESS_LABELS[value as Sweetness] ?? value,
+            ).sort(
+                (a, b) => Object.keys(SWEETNESS_LABELS).indexOf(a.value) - Object.keys(SWEETNESS_LABELS).indexOf(b.value),
+            ),
+            featured: within("featuredOnly").filter((wine) => wine.isFeatured).length,
+        } satisfies Record<string, Option[] | number>;
+    }, [products, meta, filters]);
+
+    const activeCount = activeFilterCount(filters);
+    const labelOf = (list: Option[], value: string) => list.find((option) => option.value === value)?.label ?? value;
+    const tokens: ActiveToken[] = [
+        ...filters.styles.map((value) => ({
+            key: `s-${value}`,
+            label: STYLE_LABELS[value as StyleKey] ?? value,
+            onRemove: () => update({ styles: filters.styles.filter((item) => item !== value) }),
+        })),
+        ...(filters.country
+            ? [{
+                  key: "country",
+                  label: COUNTRY_LABELS[filters.country as CountryId] ?? filters.country,
+                  onRemove: () => update({ country: "", region: "" }),
+              }]
+            : []),
+        ...(filters.region
+            ? [{ key: "region", label: labelOf(options.regions, filters.region), onRemove: () => update({ region: "" }) }]
+            : []),
+        ...filters.grapes.map((value) => ({
+            key: `g-${value}`,
+            label: value,
+            onRemove: () => update({ grapes: filters.grapes.filter((item) => item !== value) }),
+        })),
+        ...(filters.approach
+            ? [{
+                  key: "approach",
+                  label: NATURAL_CATEGORY_LABELS[filters.approach as NaturalCategory] ?? filters.approach,
+                  onRemove: () => update({ approach: "" }),
+              }]
+            : []),
+        ...filters.certifications.map((value) => ({
+            key: `c-${value}`,
+            label: value,
+            onRemove: () => update({ certifications: filters.certifications.filter((item) => item !== value) }),
+        })),
+        ...filters.sweetness.map((value) => ({
+            key: `w-${value}`,
+            label: SWEETNESS_LABELS[value as Sweetness] ?? value,
+            onRemove: () => update({ sweetness: filters.sweetness.filter((item) => item !== value) }),
+        })),
+        ...(filters.featuredOnly
+            ? [{ key: "featured", label: "Doporučujeme", onRemove: () => update({ featuredOnly: false }) }]
+            : []),
+        ...(filters.query
+            ? [{ key: "query", label: `„${filters.query}“`, onRemove: () => update({ query: "" }) }]
+            : []),
+    ];
     const rows = chunkWines(visibleWines, WINES_PER_ROW);
     const [selectedWine, setSelectedWine] = useState<Product | null>(initialWine);
 
@@ -133,7 +303,15 @@ function ProductsPageContent({
 
                                 <div className="shrink-0 px-6 py-8 text-center md:px-8 md:py-10">
                                     <h2 className="panel-text-in-1 break-words font-serif text-3xl leading-[0.95] text-[#1D1D1D] md:text-[46px]">{selectedWine.name}</h2>
+                                    {meta[selectedWine.id]?.wineryName ? (
+                                        <p className="panel-text-in-2 mt-2 font-sans text-base text-[#632734]">{meta[selectedWine.id]?.wineryName}</p>
+                                    ) : null}
                                     <p className="panel-text-in-2 mt-1 break-words font-serif text-2xl leading-none text-[#1D1D1D] md:text-[36px]">{selectedWine.region}</p>
+                                    <Badges
+                                        className="panel-text-in-3 mt-4 justify-center"
+                                        certifications={selectedWine.certifications}
+                                        availability={selectedWine.availability}
+                                    />
                                     <p className="panel-text-in-3 mx-auto mt-8 max-w-[250px] text-sm leading-relaxed text-[#1D1D1D]">{selectedWine.description}</p>
                                     <div className="panel-text-in-4 mt-8 flex w-full items-stretch overflow-hidden rounded-2xl">
                                         <Button
@@ -144,7 +322,7 @@ function ProductsPageContent({
                                             Více
                                         </Button>
                                         <AddWineIconButton
-                                            wineName={selectedWine.name}
+                                            wine={selectedWine}
                                             className="rounded-none rounded-r-2xl border-l border-white/15"
                                         />
                                     </div>
@@ -154,26 +332,104 @@ function ProductsPageContent({
                     </aside>
 
                     <section className="mx-auto w-full max-w-7xl px-6 py-8 md:px-12 md:py-10">
-                        {regionSlug && (
-                            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-4">
-                                <p className="font-serif text-xl leading-none text-[#1D1D1D] md:text-[24px]">
-                                    {regionLabel}
-                                    {countryLabel ? (
-                                        <span className="text-[#1D1D1D]/45"> · {countryLabel}</span>
-                                    ) : null}
-                                </p>
-                                <Link
-                                    href="/products"
-                                    className="text-sm text-[#1D1D1D] underline-offset-4 md:transition-colors md:hover:text-[#8B2D3D] md:hover:underline"
-                                >
-                                    Zobrazit všechna vína
-                                </Link>
+                        <div className="mb-8">
+                            <div className="flex items-center gap-6 border-b border-[#1D1D1D]/15 pb-2">
+                                <SearchField
+                                    value={filters.query}
+                                    onChange={(query) => update({ query })}
+                                    placeholder="Hledat víno, vinařství nebo odrůdu"
+                                />
+                                <FilterToggle
+                                    open={filtersOpen}
+                                    count={activeCount}
+                                    onClick={() => setFiltersOpen((open) => !open)}
+                                />
                             </div>
-                        )}
+
+                            {filtersOpen ? (
+                                <div className="grid grid-cols-2 gap-x-8 gap-y-9 border-b border-[#1D1D1D]/10 py-8 lg:grid-cols-4">
+                                    <FacetList
+                                        label="Styl"
+                                        options={options.styles}
+                                        value={filters.styles}
+                                        onChange={(styles) => update({ styles })}
+                                    />
+                                    <div className="space-y-9">
+                                        <FacetList
+                                            label="Země"
+                                            single
+                                            options={options.countries}
+                                            value={filters.country ? [filters.country] : []}
+                                            onChange={([country = ""]) => update({ country, region: "" })}
+                                        />
+                                        <FacetList
+                                            label="Region"
+                                            single
+                                            options={options.regions}
+                                            value={filters.region ? [filters.region] : []}
+                                            onChange={([region = ""]) => update({ region })}
+                                        />
+                                    </div>
+                                    <FacetList
+                                        label="Odrůda"
+                                        options={options.grapes}
+                                        value={filters.grapes}
+                                        onChange={(grapes) => update({ grapes })}
+                                    />
+                                    <div className="space-y-9">
+                                        <FacetList
+                                            label="Přístup"
+                                            single
+                                            options={options.approach}
+                                            value={filters.approach ? [filters.approach] : []}
+                                            onChange={([approach = ""]) => update({ approach })}
+                                        />
+                                        <FacetList
+                                            label="Certifikace"
+                                            options={options.certifications}
+                                            value={filters.certifications}
+                                            onChange={(certifications) => update({ certifications })}
+                                        />
+                                        <FacetList
+                                            label="Cukr"
+                                            options={options.sweetness}
+                                            value={filters.sweetness}
+                                            onChange={(sweetness) => update({ sweetness })}
+                                        />
+                                        <FacetList
+                                            label="Výběr"
+                                            options={
+                                                options.featured > 0 || filters.featuredOnly
+                                                    ? [{ value: "featured", label: "Doporučujeme", count: options.featured }]
+                                                    : []
+                                            }
+                                            value={filters.featuredOnly ? ["featured"] : []}
+                                            onChange={(value) => update({ featuredOnly: value.length > 0 })}
+                                        />
+                                    </div>
+                                </div>
+                            ) : null}
+
+                            <div className="pt-4">
+                                <FilterSummary
+                                    summary={
+                                        visibleWines.length === products.length
+                                            ? `${products.length} vín`
+                                            : `${visibleWines.length} z ${products.length} vín`
+                                    }
+                                    tokens={tokens}
+                                    onClear={() => setFilters(emptyFilters)}
+                                />
+                            </div>
+                        </div>
 
                         {visibleWines.length === 0 ? (
                             <p className="py-16 text-center text-[#1D1D1D]/70">
-                                Pro tento region zatím nemáme žádná vína.
+                                Tomuto výběru zatím neodpovídá žádné víno.{" "}
+                                <Link href="/zadost" className="underline underline-offset-4">
+                                    Napište nám
+                                </Link>{" "}
+                                — rádi poradíme.
                             </p>
                         ) : null}
 
@@ -229,7 +485,15 @@ function ProductsPageContent({
 
                                             <h3 className="mt-3 break-words font-serif text-xl leading-[1.05] text-[#1D1D1D] md:transition-colors md:duration-500 md:group-hover:text-white md:group-data-[selected=true]:text-white md:text-[24px]">{wine.name}</h3>
 
-                                            <p className="mt-1 break-words pb-10 font-serif text-base leading-none text-[#1D1D1D] md:transition-colors md:duration-500 md:group-hover:text-white/95 md:group-data-[selected=true]:text-white/95 md:text-[20px]">{wine.region}</p>
+                                            <p className="mt-1 break-words font-serif text-base leading-none text-[#1D1D1D] md:transition-colors md:duration-500 md:group-hover:text-white/95 md:group-data-[selected=true]:text-white/95 md:text-[20px]">{wine.region}</p>
+                                            <p className="mt-2 min-h-[1rem] pb-8 font-sans text-xs tracking-wide text-[#632734] uppercase md:transition-colors md:duration-500 md:group-hover:text-white md:group-data-[selected=true]:text-white">
+                                                {[
+                                                    wine.availability === "on_request" ? "Na vyžádání" : null,
+                                                    ...(wine.certifications ?? []),
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(" · ")}
+                                            </p>
                                         </button>
                                         </div>
                                     ))}
@@ -244,24 +508,25 @@ function ProductsPageContent({
     );
 }
 
-function ProductsPageContentWithParams({ products }: { products: Product[] }) {
+function ProductsPageContentWithParams({ products, meta }: { products: Product[]; meta: WineListMeta }) {
     const searchParams = useSearchParams();
     const wineSlug = searchParams.get("wine");
     const initialWine = wineSlug ? findWineBySlug(products, wineSlug) ?? null : null;
 
     return (
         <ProductsPageContent
-            key={wineSlug ?? "none"}
+            key={`${wineSlug ?? "none"}|${searchParams.get("country") ?? ""}|${searchParams.get("region") ?? ""}`}
             products={products}
+            meta={meta}
             initialWine={initialWine}
         />
     );
 }
 
-export default function ProductsView({ products }: { products: Product[] }) {
+export default function ProductsView({ products, meta }: { products: Product[]; meta: WineListMeta }) {
     return (
         <Suspense fallback={<div className="min-h-screen bg-[#EFEFEF]" />}>
-            <ProductsPageContentWithParams products={products} />
+            <ProductsPageContentWithParams products={products} meta={meta} />
         </Suspense>
     );
 }

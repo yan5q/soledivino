@@ -6,7 +6,9 @@ import type {
     Contact,
     FeaturedItem,
     InquirySettings,
+    LegalPages,
     Product,
+    SiteSettings,
     Winery,
 } from "./content-types";
 import {
@@ -14,7 +16,9 @@ import {
     writeContact,
     writeFeatured,
     writeInquirySettings,
+    writeLegalPages,
     writeProducts,
+    writeSiteSettings,
     writeWineries,
 } from "./content";
 
@@ -52,4 +56,17 @@ export async function saveWineries(wineries: Winery[]) {
     revalidateContent();
     revalidatePath("/vinarstvi");
     revalidatePath("/vinarstvi/[slug]", "page");
+}
+
+export async function saveLegalPages(pages: LegalPages) {
+    await writeLegalPages(pages);
+    revalidateContent();
+    revalidatePath("/gdpr");
+    revalidatePath("/podminky-poptavky");
+}
+
+export async function saveSiteSettings(settings: SiteSettings) {
+    await writeSiteSettings(settings);
+    revalidateContent();
+    revalidatePath("/", "layout");
 }

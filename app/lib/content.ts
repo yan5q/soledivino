@@ -4,7 +4,9 @@ import {
     defaultContact,
     defaultFeatured,
     defaultInquirySettings,
+    defaultLegalPages,
     defaultProducts,
+    defaultSiteSettings,
     defaultWineries,
 } from "./content-migrate";
 import type {
@@ -12,14 +14,16 @@ import type {
     Contact,
     FeaturedItem,
     InquirySettings,
+    LegalPages,
     Product,
+    SiteSettings,
     Winery,
 } from "./content-types";
 import { devRead, devWrite, isDevStorageEnabled } from "./dev-storage";
 import { getRedis } from "./redis";
 import type { CountryId } from "./regions";
 import { COUNTRY_ORDER, isCountryId, toRegionSlug } from "./regions";
-import { normalizeProducts } from "./product-country";
+import { normalizeProducts, normalizeWinery } from "./product-country";
 import { findWineBySlug } from "./wine-slug";
 
 const KEYS = {
@@ -29,6 +33,8 @@ const KEYS = {
     contact: "content:contact",
     inquirySettings: "content:inquiry-settings",
     wineries: "content:wineries",
+    legalPages: "content:legal-pages",
+    siteSettings: "content:site-settings",
 } as const;
 
 async function readJson<T>(key: string): Promise<T | null> {
@@ -98,26 +104,50 @@ async function fetchFeatured(): Promise<FeaturedItem[]> {
 }
 
 async function fetchContact(): Promise<Contact> {
-    const stored = await readJson<Contact>(KEYS.contact);
-    return stored ?? defaultContact();
+    const stored = await readJson<Partial<Contact>>(KEYS.contact);
+    const defaults = defaultContact();
+    if (!stored) return defaults;
+    return {
+        ...defaults,
+        ...stored,
+        orderSteps:
+            Array.isArray(stored.orderSteps) && stored.orderSteps.length > 0
+                ? stored.orderSteps
+                : defaults.orderSteps,
+    };
 }
 
 async function fetchInquirySettings(): Promise<InquirySettings> {
-    const stored = await readJson<InquirySettings>(KEYS.inquirySettings);
-    return stored ?? defaultInquirySettings();
+    const stored = await readJson<Partial<InquirySettings>>(KEYS.inquirySettings);
+    return { ...defaultInquirySettings(), ...(stored ?? {}) };
+}
+
+async function fetchLegalPages(): Promise<LegalPages> {
+    const stored = await readJson<Partial<LegalPages>>(KEYS.legalPages);
+    const defaults = defaultLegalPages();
+    return {
+        gdpr: { ...defaults.gdpr, ...(stored?.gdpr ?? {}) },
+        terms: { ...defaults.terms, ...(stored?.terms ?? {}) },
+    };
+}
+
+async function fetchSiteSettings(): Promise<SiteSettings> {
+    const stored = await readJson<Partial<SiteSettings>>(KEYS.siteSettings);
+    const defaults = defaultSiteSettings();
+    return {
+        ...defaults,
+        ...(stored ?? {}),
+        analytics: { ...defaults.analytics, ...(stored?.analytics ?? {}) },
+    };
 }
 
 async function fetchWineries(): Promise<Winery[]> {
     const stored = await readJson<Winery[]>(KEYS.wineries);
     const wineries = stored ?? defaultWineries();
-    return wineries.map((winery) => ({
-        ...winery,
-        logo: winery.logo || undefined,
-        wineSlugs: winery.wineSlugs ?? [],
-    }));
+    return wineries.map(normalizeWinery);
 }
 
-export const getProducts = unstable_cache(fetchProducts, ["content-products"], {
+export const getProducts = unstable_cache(fetchProducts, ["content-products-v2"], {
     tags: ["content"],
 });
 
@@ -129,18 +159,33 @@ export const getFeatured = unstable_cache(fetchFeatured, ["content-featured"], {
     tags: ["content"],
 });
 
-export const getContact = unstable_cache(fetchContact, ["content-contact"], {
+export const getContact = unstable_cache(fetchContact, ["content-contact-v2"], {
     tags: ["content"],
 });
 
-export const getInquirySettings = unstable_cache(fetchInquirySettings, ["content-inquiry-settings"], {
+export const getInquirySettings = unstable_cache(fetchInquirySettings, ["content-inquiry-settings-v2"], {
     tags: ["content"],
 });
 
-export const getWineries = unstable_cache(fetchWineries, ["content:wineries"], {
+export const getWineries = unstable_cache(fetchWineries, ["content-wineries-v2"], {
     tags: ["content"],
 });
 
+export const getLegalPages = unstable_cache(fetchLegalPages, ["content-legal-pages"], {
+    tags: ["content"],
+});
+
+export const getSiteSettings = unstable_cache(fetchSiteSettings, ["content-site-settings"], {
+    tags: ["content"],
+});
+
+export async function getLegalPagesRaw(): Promise<LegalPages> {
+    return fetchLegalPages();
+}
+
+export async function getSiteSettingsRaw(): Promise<SiteSettings> {
+    return fetchSiteSettings();
+}
 
 export async function getProductsRaw(): Promise<Product[]> {
     return fetchProducts();
@@ -187,7 +232,15 @@ export async function writeInquirySettings(settings: InquirySettings): Promise<v
 }
 
 export async function writeWineries(wineries: Winery[]): Promise<void> {
-    await writeJson(KEYS.wineries, wineries);
+    await writeJson(KEYS.wineries, wineries.map(normalizeWinery));
+}
+
+export async function writeLegalPages(pages: LegalPages): Promise<void> {
+    await writeJson(KEYS.legalPages, pages);
+}
+
+export async function writeSiteSettings(settings: SiteSettings): Promise<void> {
+    await writeJson(KEYS.siteSettings, settings);
 }
 
 export function productById(products: Product[], id: string): Product | undefined {
@@ -202,10 +255,59 @@ export function wineryBySlug(wineries: Winery[], slug: string): Winery | undefin
     return wineries.find((winery) => winery.slug === slug);
 }
 
+/** Wines linked via Product.winerySlug, plus legacy winery.wineSlugs (deduped). */
 export function winesForWinery(winery: Winery, products: Product[]): Product[] {
-    return winery.wineSlugs
+    const linked = products.filter((wine) => wine.winerySlug === winery.slug);
+    const seen = new Set(linked.map((wine) => wine.id));
+    const legacy = (winery.wineSlugs ?? [])
         .map((slug) => findWineBySlug(products, slug))
-        .filter((wine): wine is Product => Boolean(wine));
+        .filter((wine): wine is Product => Boolean(wine) && !seen.has(wine!.id))
+        .filter((wine) => !wine.winerySlug || wine.winerySlug === winery.slug);
+    return [...linked, ...legacy];
+}
+
+/** Winery for a wine: explicit winerySlug first, then legacy wineSlugs membership. */
+export function wineryForWine(wine: Product, wineries: Winery[]): Winery | undefined {
+    if (wine.winerySlug) {
+        const direct = wineries.find((winery) => winery.slug === wine.winerySlug);
+        if (direct) return direct;
+    }
+    return wineries.find((winery) => (winery.wineSlugs ?? []).includes(wine.slug));
+}
+
+/** Map wine id → winery, resolved once for lists. */
+export function wineryIndex(products: Product[], wineries: Winery[]): Map<string, Winery> {
+    const map = new Map<string, Winery>();
+    for (const wine of products) {
+        const winery = wineryForWine(wine, wineries);
+        if (winery) map.set(wine.id, winery);
+    }
+    return map;
+}
+
+/** Similar wines: shared grape scores highest, then same regione, then same type. */
+export function similarWines(
+    wine: Product,
+    products: Product[],
+    exclude: Set<string>,
+    limit = 3,
+): Product[] {
+    const grapes = new Set((wine.grapes ?? []).map((grape) => grape.toLowerCase()));
+    return products
+        .filter((other) => other.id !== wine.id && !exclude.has(other.id))
+        .map((other) => {
+            let score = 0;
+            for (const grape of other.grapes ?? []) {
+                if (grapes.has(grape.toLowerCase())) score += 3;
+            }
+            if (other.country === wine.country && other.regione === wine.regione) score += 2;
+            if (other.type === wine.type) score += 1;
+            return { other, score };
+        })
+        .filter((entry) => entry.score >= 2)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit)
+        .map((entry) => entry.other);
 }
 
 /** Flat counts by region slug (legacy / Italy-only helpers). */

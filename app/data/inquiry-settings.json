@@ -3,5 +3,7 @@
   "recipientEmail": "info@soledivino.cz",
   "subject": "Nová poptávka vín — Soledivino",
   "successMessage": "Děkujeme, vaše poptávka byla odeslána.",
-  "disabledMessage": "Odesílání poptávek je dočasně vypnuto."
+  "disabledMessage": "Odesílání poptávek je dočasně vypnuto.",
+  "contactSubject": "Nový dotaz z webu — Soledivino",
+  "contactSuccessMessage": "Děkujeme, zprávu jsme přijali. Ozveme se co nejdříve."
 }

@@ -1,7 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Badges from "@/app/components/badges";
+import { ButtonLink } from "@/app/components/button";
 import Navbar from "@/app/components/navbar";
+import WineTiles from "@/app/components/wine-tiles";
 import { getProducts, getWineries, wineryBySlug, winesForWinery } from "@/app/lib/content";
 
 export const dynamicParams = true;
@@ -12,12 +15,12 @@ export async function generateStaticParams() {
     return wineries.map((winery) => ({ slug: winery.slug }));
 }
 
-function chunkWines<T>(items: T[], size: number): T[][] {
-    const rows: T[][] = [];
-    for (let i = 0; i < items.length; i += size) {
-        rows.push(items.slice(i, i + size));
+function displayHost(url: string): string {
+    try {
+        return new URL(url).host.replace(/^www\./, "");
+    } catch {
+        return url;
     }
-    return rows;
 }
 
 export default async function WineryDetailPage({
@@ -34,7 +37,8 @@ export default async function WineryDetailPage({
     }
 
     const wines = winesForWinery(winery, products);
-    const rows = chunkWines(wines, 3);
+    const location = [winery.country, winery.regione, winery.subregion].filter(Boolean).join(" · ");
+    const gallery = winery.galleryImages ?? [];
 
     return (
         <div className="min-h-screen bg-white">
@@ -42,77 +46,74 @@ export default async function WineryDetailPage({
 
             <main>
                 <section className="relative h-[min(52vh,560px)] min-h-[240px] w-full overflow-hidden bg-[#1D1D1D]">
-                    <Image
-                        src={winery.heroImage}
-                        alt=""
-                        fill
-                        priority
-                        className="object-cover"
-                        sizes="100vw"
-                    />
+                    <Image src={winery.heroImage} alt="" fill priority className="object-cover" sizes="100vw" />
                 </section>
 
                 <section className="mx-auto max-w-3xl px-6 py-16 text-center md:px-12 md:py-20">
                     <h1 className="font-serif text-4xl text-[#1D1D1D] md:text-6xl">{winery.name}</h1>
-                    <p className="mt-3 font-sans text-base text-[#1D1D1D]/55 md:text-lg">{winery.country}</p>
+                    <p className="mt-3 font-sans text-base text-[#1D1D1D]/55 md:text-lg">{location}</p>
+                    {winery.winemaker ? (
+                        <p className="mt-1 font-sans text-base text-[#1D1D1D]/55">Vinař: {winery.winemaker}</p>
+                    ) : null}
+
+                    <Badges
+                        className="mt-6 justify-center"
+                        certifications={winery.certifications}
+                        awards={winery.awards}
+                        availability={winery.availability}
+                    />
+
+                    {winery.philosophy ? (
+                        <blockquote className="mx-auto mt-10 max-w-xl font-serif text-2xl leading-snug text-[#632734] italic md:text-3xl">
+                            „{winery.philosophy}“
+                        </blockquote>
+                    ) : null}
+
                     <p className="mx-auto mt-8 max-w-xl font-sans text-base leading-relaxed text-[#1D1D1D]/80 md:text-lg">
                         {winery.description}
                     </p>
+
+                    <div className="mt-10 flex flex-col items-center gap-4">
+                        <ButtonLink href={`/zadost?vinarstvi=${encodeURIComponent(winery.slug)}`} className="rounded-xl">
+                            Poptat vína z vinařství
+                        </ButtonLink>
+                        {winery.website ? (
+                            <a
+                                href={winery.website}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-sans text-sm text-[#1D1D1D]/60 underline underline-offset-4 hover:text-[#1D1D1D]"
+                            >
+                                {displayHost(winery.website)} ↗
+                            </a>
+                        ) : null}
+                    </div>
                 </section>
 
-                <section className="pb-20">
-                    <h2 className="mb-10 text-center font-serif text-3xl text-[#1D1D1D] md:text-4xl">
-                        Vína od vinařství
-                    </h2>
+                {gallery.length > 0 ? (
+                    <section aria-label="Galerie" className="grid grid-cols-2 gap-px bg-black md:grid-cols-3">
+                        {gallery.slice(0, 6).map((src, index) => (
+                            <div key={`${src}-${index}`} className="relative aspect-[4/3] overflow-hidden bg-[#1D1D1D]">
+                                <Image src={src} alt="" fill className="object-cover" sizes="(max-width: 768px) 50vw, 33vw" />
+                            </div>
+                        ))}
+                    </section>
+                ) : null}
+
+                <section className="py-20">
+                    <h2 className="mb-10 text-center font-serif text-3xl text-[#1D1D1D] md:text-4xl">Vína od vinařství</h2>
 
                     {wines.length === 0 ? (
                         <p className="px-6 text-center font-sans text-[#1D1D1D]/60">
-                            K tomuto vinařství zatím nejsou přiřazena žádná vína.
+                            Vína tohoto vinařství rádi nabídneme na vyžádání —{" "}
+                            <Link href={`/zadost?vinarstvi=${encodeURIComponent(winery.slug)}`} className="underline underline-offset-2">
+                                napište nám
+                            </Link>
+                            .
                         </p>
                     ) : (
                         <div className="mx-auto w-full max-w-7xl px-6 md:px-12">
-                            {rows.map((row, rowIndex) => {
-                                const rowGridClass =
-                                    row.length === 1
-                                        ? "md:grid-cols-1"
-                                        : row.length === 2
-                                          ? "md:grid-cols-2"
-                                          : "md:grid-cols-3";
-
-                                return (
-                                    <div key={`row-${rowIndex}`} className="grid grid-cols-1 gap-0">
-                                        <div className={`grid grid-cols-1 gap-0 ${rowGridClass}`}>
-                                            {row.map((wine) => (
-                                                <Link
-                                                    key={wine.id}
-                                                    href={`/about-wine/${wine.slug}`}
-                                                    className="group relative isolate block h-full w-full overflow-hidden px-4 py-8 text-center"
-                                                >
-                                                    <div
-                                                        className="absolute inset-0 -z-10 hidden origin-top scale-y-0 md:block md:transition-transform md:duration-500 md:ease-[cubic-bezier(0.22,1,0.36,1)] md:group-hover:scale-y-100"
-                                                        style={{ backgroundColor: wine.color }}
-                                                    />
-                                                    <div className="relative mx-auto h-[220px] w-full max-w-[300px] md:h-[300px] md:w-[300px]">
-                                                        <Image
-                                                            src={wine.image}
-                                                            alt={wine.name}
-                                                            fill
-                                                            className="object-contain"
-                                                            sizes="300px"
-                                                        />
-                                                    </div>
-                                                    <h3 className="mt-4 break-words font-serif text-xl leading-[1.05] text-[#1D1D1D] md:text-[24px] md:transition-colors md:duration-500 md:group-hover:text-white">
-                                                        {wine.name}
-                                                    </h3>
-                                                    <p className="mx-auto mt-2 max-w-[260px] line-clamp-3 font-sans text-sm leading-relaxed text-[#1D1D1D]/70 md:transition-colors md:duration-500 md:group-hover:text-white/90">
-                                                        {wine.description}
-                                                    </p>
-                                                </Link>
-                                            ))}
-                                        </div>
-                                    </div>
-                                );
-                            })}
+                            <WineTiles wines={wines} />
                         </div>
                     )}
                 </section>

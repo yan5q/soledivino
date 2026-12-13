@@ -2,12 +2,26 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Button } from "@/app/components/button";
-import type { CountryId, NaturalCategory, Product, ProductionStyle, WineType } from "@/app/lib/content-types";
+import type {
+    Availability,
+    CountryId,
+    NaturalCategory,
+    Product,
+    ProductionStyle,
+    Sweetness,
+    WineType,
+    Winery,
+} from "@/app/lib/content-types";
 import {
+    AVAILABILITY_LABELS,
+    DEFAULT_ALLERGENS,
     NATURAL_CATEGORY_LABELS,
     PRODUCTION_STYLE_LABELS,
+    SUB_TYPE_LABELS,
+    SWEETNESS_LABELS,
     WINE_TYPE_LABELS,
 } from "@/app/lib/content-types";
+import { listValue } from "./form-fields";
 import {
     COUNTRY_DEFINITIONS,
     COUNTRY_LABELS,
@@ -18,6 +32,7 @@ import type { WineFormState } from "../vina/actions";
 
 type WineFormProps = {
     wine?: Product;
+    wineries: Winery[];
     action: (prevState: WineFormState, formData: FormData) => Promise<WineFormState>;
     submitLabel: string;
 };
@@ -59,7 +74,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const inputClassName =
     "w-full rounded-xl border border-black/15 px-4 py-3 font-sans text-black outline-none focus:border-black/40";
 
-export default function WineForm({ wine, action, submitLabel }: WineFormProps) {
+export default function WineForm({ wine, wineries, action, submitLabel }: WineFormProps) {
     const [state, formAction, pending] = useActionState(action, initialState);
     const [image, setImage] = useState(wine?.image ?? "");
     const [country, setCountry] = useState<CountryId>(wine?.country ?? "italy");
@@ -79,6 +94,24 @@ export default function WineForm({ wine, action, submitLabel }: WineFormProps) {
                 <Field label="Název" required>
                     <input name="name" defaultValue={wine?.name} required className={inputClassName} />
                 </Field>
+
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Field label="Vinařství" hint="Víno se pak automaticky zobrazí na detailu vinařství.">
+                        <select name="winerySlug" defaultValue={wine?.winerySlug ?? ""} className={inputClassName}>
+                            <option value="">— bez vinařství —</option>
+                            {[...wineries]
+                                .sort((a, b) => a.name.localeCompare(b.name, "cs"))
+                                .map((winery) => (
+                                    <option key={winery.id} value={winery.slug}>
+                                        {winery.name}
+                                    </option>
+                                ))}
+                        </select>
+                    </Field>
+                    <Field label="Slug (adresa)" hint="Prázdné = z názvu. Při kolizi se přidá slug vinařství.">
+                        <input name="slug" defaultValue={wine?.slug} className={inputClassName} />
+                    </Field>
+                </div>
 
                 <div className="grid gap-6 md:grid-cols-2">
                     <Field label="Země" required>
@@ -148,8 +181,8 @@ export default function WineForm({ wine, action, submitLabel }: WineFormProps) {
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-3">
-                    <Field label="Alkohol">
-                        <input name="alcohol" defaultValue={wine?.alcohol ?? "xx%"} className={inputClassName} />
+                    <Field label="Alkohol" hint="Prázdné = zatím neověřeno.">
+                        <input name="alcohol" defaultValue={wine?.alcohol ?? ""} placeholder="13,5 %" className={inputClassName} />
                     </Field>
                     <Field label="Objem">
                         <input name="volume" defaultValue={wine?.volume ?? "0.75l"} className={inputClassName} />
@@ -171,6 +204,113 @@ export default function WineForm({ wine, action, submitLabel }: WineFormProps) {
 
                 <ImageUpload name="image" value={image} onChange={setImage} />
             </div>
+
+            <Section title="Katalog a filtry">
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Field label="Odrůdy" hint="Oddělte čárkou, např. Nebbiolo, Barbera.">
+                        <input name="grapes" defaultValue={listValue(wine?.grapes)} className={inputClassName} />
+                    </Field>
+                    <Field label="Apelace" hint="Např. Barolo DOCG.">
+                        <input name="appellation" defaultValue={wine?.appellation} className={inputClassName} />
+                    </Field>
+                </div>
+                <div className="grid gap-6 md:grid-cols-3">
+                    <Field label="Zbytkový cukr">
+                        <select name="sweetness" defaultValue={wine?.sweetness ?? ""} className={inputClassName}>
+                            <option value="">— neuvedeno —</option>
+                            {(Object.keys(SWEETNESS_LABELS) as Sweetness[]).map((key) => (
+                                <option key={key} value={key}>
+                                    {SWEETNESS_LABELS[key]}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                    <Field label="Podtyp">
+                        <select name="subType" defaultValue={wine?.subType ?? ""} className={inputClassName}>
+                            <option value="">— žádný —</option>
+                            {Object.entries(SUB_TYPE_LABELS).map(([key, label]) => (
+                                <option key={key} value={key}>
+                                    {label}
+                                </option>
+                            ))}
+                            {wine?.subType && !SUB_TYPE_LABELS[wine.subType] ? (
+                                <option value={wine.subType}>{wine.subType}</option>
+                            ) : null}
+                        </select>
+                    </Field>
+                    <Field label="Dostupnost">
+                        <select name="availability" defaultValue={wine?.availability ?? ""} className={inputClassName}>
+                            <option value="">— neuvedeno —</option>
+                            {(Object.keys(AVAILABILITY_LABELS) as Availability[]).map((key) => (
+                                <option key={key} value={key}>
+                                    {AVAILABILITY_LABELS[key]}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                </div>
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Field label="Formáty lahví" hint="Oddělte čárkou, např. 0,75 l, Magnum 1,5 l.">
+                        <input
+                            name="bottleFormats"
+                            defaultValue={listValue(wine?.bottleFormats)}
+                            placeholder="0,75 l"
+                            className={inputClassName}
+                        />
+                    </Field>
+                    <Field label="Limitace edice" hint="Např. Limitovaná edice 350 lahví.">
+                        <input name="editionNote" defaultValue={wine?.editionNote} className={inputClassName} />
+                    </Field>
+                </div>
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Field label="Certifikace" hint="Demeter, Biodynamika, Bio, Naturální.">
+                        <input
+                            name="certifications"
+                            defaultValue={listValue(wine?.certifications)}
+                            className={inputClassName}
+                        />
+                    </Field>
+                    <Field label="Ocenění" hint="Např. Tre Bicchieri.">
+                        <input name="awards" defaultValue={listValue(wine?.awards)} className={inputClassName} />
+                    </Field>
+                </div>
+                <div className="grid gap-6 md:grid-cols-3">
+                    <Field label="Alergeny" hint="Povinný údaj na detailu.">
+                        <input
+                            name="allergens"
+                            defaultValue={wine?.allergens ?? DEFAULT_ALLERGENS}
+                            className={inputClassName}
+                        />
+                    </Field>
+                    <Field label="Servírovací teplota">
+                        <input name="servingTemp" defaultValue={wine?.servingTemp} placeholder="16–18 °C" className={inputClassName} />
+                    </Field>
+                    <Field label="Potenciál zrání">
+                        <input name="agingPotential" defaultValue={wine?.agingPotential} placeholder="10+ let" className={inputClassName} />
+                    </Field>
+                </div>
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Field label="Cena (interní)" hint="Na webu se nezobrazuje.">
+                        <input name="price" defaultValue={wine?.price} className={inputClassName} />
+                    </Field>
+                    <Field label="Klíčová slova pro hledání" hint="Synonyma oddělená čárkou (ryzlink, magnum…).">
+                        <input
+                            name="searchKeywords"
+                            defaultValue={listValue(wine?.searchKeywords)}
+                            className={inputClassName}
+                        />
+                    </Field>
+                </div>
+                <label className="flex items-center gap-3">
+                    <input
+                        type="checkbox"
+                        name="isFeatured"
+                        defaultChecked={wine?.isFeatured ?? false}
+                        className="h-4 w-4 rounded border-black/30"
+                    />
+                    <span className="font-sans text-sm text-black/80">Doporučené víno (filtr „Doporučujeme“)</span>
+                </label>
+            </Section>
 
             <Section title="Smyslový profil">
                 <Field label="Aroma">

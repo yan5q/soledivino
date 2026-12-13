@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import WineryForm from "@/app/admin/components/winery-form";
 import { updateWineryAction } from "@/app/admin/vinarstvi/actions";
-import { getProductsRaw, getWineriesRaw } from "@/app/lib/content";
+import { getProductsRaw, getWineriesRaw, winesForWinery } from "@/app/lib/content";
 
 export default async function EditWineryPage({
     params,
@@ -38,7 +38,7 @@ export default async function EditWineryPage({
             <div className="mt-8">
                 <WineryForm
                     winery={winery}
-                    products={products}
+                    linkedWines={winesForWinery(winery, products)}
                     action={boundAction}
                     submitLabel="Uložit změny"
                 />

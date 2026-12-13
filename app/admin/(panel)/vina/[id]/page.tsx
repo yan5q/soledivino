@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import WineForm from "@/app/admin/components/wine-form";
 import { updateWineAction } from "@/app/admin/vina/actions";
-import { getProductsRaw } from "@/app/lib/content";
+import { getProductsRaw, getWineriesRaw, wineryForWine } from "@/app/lib/content";
 
 export default async function EditWinePage({
     params,
@@ -13,7 +13,7 @@ export default async function EditWinePage({
 }) {
     const { id } = await params;
     const { saved } = await searchParams;
-    const products = await getProductsRaw();
+    const [products, wineries] = await Promise.all([getProductsRaw(), getWineriesRaw()]);
     const wine = products.find((product) => product.id === id);
 
     if (!wine) {
@@ -36,7 +36,10 @@ export default async function EditWinePage({
             ) : null}
 
             <div className="mt-8">
-                <WineForm wine={wine} action={boundAction} submitLabel="Uložit změny" />
+                <WineForm
+                    wine={{ ...wine, winerySlug: wine.winerySlug ?? wineryForWine(wine, wineries)?.slug }}
+                    wineries={wineries}
+                    action={boundAction} submitLabel="Uložit změny" />
             </div>
         </div>
     );

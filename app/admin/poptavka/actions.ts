@@ -20,6 +20,8 @@ export async function saveInquirySettingsAction(
         subject: String(formData.get("subject") ?? "").trim(),
         successMessage: String(formData.get("successMessage") ?? "").trim(),
         disabledMessage: String(formData.get("disabledMessage") ?? "").trim(),
+        contactSubject: String(formData.get("contactSubject") ?? "").trim(),
+        contactSuccessMessage: String(formData.get("contactSuccessMessage") ?? "").trim(),
     };
 
     if (!settings.recipientEmail || !EMAIL_PATTERN.test(settings.recipientEmail)) {
@@ -30,7 +32,12 @@ export async function saveInquirySettingsAction(
         return { error: "Vyplňte předmět e-mailu." };
     }
 
-    if (!settings.successMessage || !settings.disabledMessage) {
+    if (
+        !settings.successMessage ||
+        !settings.disabledMessage ||
+        !settings.contactSubject ||
+        !settings.contactSuccessMessage
+    ) {
         return { error: "Vyplňte všechny zprávy." };
     }
 

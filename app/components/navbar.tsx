@@ -3,15 +3,38 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useWineSelection } from "../lib/wine-selection";
 
 const navLinks = [
     { href: "/", label: "O nás" },
     { href: "/products", label: "Naše vína" },
     { href: "/vinarstvi", label: "Vinařství" },
     { href: "/mapa", label: "Mapa" },
-    { href: "/zadost", label: "Žádost" },
-    { href: "/kontakty", label: "Kontakty" },
+    { href: "/kontakty", label: "Kontakt" },
 ];
+
+/** Inquiry link: outlined like a quiet nav button, live bottle count in the brand gold. */
+function InquiryLink({ onClick, className = "" }: { onClick?: () => void; className?: string }) {
+    const { totalBottles } = useWineSelection();
+
+    return (
+        <Link
+            href="/zadost"
+            onClick={onClick}
+            aria-label={totalBottles > 0 ? `Poptávka, ${totalBottles} lahví ve výběru` : "Poptávka"}
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-white/35 py-1.5 pr-1.5 pl-4 font-sans text-white transition-colors hover:border-white ${
+                totalBottles > 0 ? "" : "pr-4"
+            } ${className}`}
+        >
+            Poptávka
+            {totalBottles > 0 ? (
+                <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[#9B7E3E] px-1.5 text-xs leading-none tabular-nums text-white">
+                    {totalBottles}
+                </span>
+            ) : null}
+        </Link>
+    );
+}
 
 function MenuIcon({ open }: { open: boolean }) {
     if (open) {
@@ -40,6 +63,8 @@ export default function Navbar() {
                     <Link href="/" className="flex w-fit items-center" onClick={() => setMenuOpen(false)}>
                         <Image src="/logo.svg" alt="Logo" width={35} height={42} className="h-auto w-auto" />
                     </Link>
+                    <div className="flex items-center gap-2">
+                    <InquiryLink className="text-sm" onClick={() => setMenuOpen(false)} />
                     <button
                         type="button"
                         onClick={() => setMenuOpen((open) => !open)}
@@ -49,28 +74,30 @@ export default function Navbar() {
                     >
                         <MenuIcon open={menuOpen} />
                     </button>
+                    </div>
                 </div>
 
                 {/* Desktop: 3-column grid */}
-                <div className="hidden grid-cols-3 items-center md:grid">
+                <div className="hidden items-center justify-between gap-6 md:flex 2xl:grid 2xl:grid-cols-[1fr_auto_1fr] 2xl:gap-10">
                     <Link href="/" className="flex w-fit items-center">
                         <Image src="/logo.svg" alt="Logo" width={35} height={42} className="h-auto w-auto" />
                     </Link>
-                    <h1 className="text-center font-serif text-2xl text-white xl:text-3xl">
+                    <h1 className="hidden text-center font-serif text-3xl text-white 2xl:block">
                         <Link href="/" className="transition-colors hover:text-white/90">
                             Nostra famiglia
                         </Link>
                     </h1>
-                    <div className="flex items-center justify-end gap-5 lg:gap-8 xl:gap-10">
+                    <div className="flex items-center justify-end gap-5 lg:gap-7">
                         {navLinks.map((link) => (
                             <Link
                                 key={link.href}
                                 href={link.href}
-                                className="whitespace-nowrap font-sans text-sm text-white transition-colors hover:text-white/80 lg:text-base xl:text-[1.05rem]"
+                                className="whitespace-nowrap font-sans text-sm text-white transition-colors hover:text-white/80 lg:text-base"
                             >
                                 {link.label}
                             </Link>
                         ))}
+                        <InquiryLink className="ml-1 text-sm lg:text-base" />
                     </div>
                 </div>
             </div>

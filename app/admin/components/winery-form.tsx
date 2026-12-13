@@ -1,112 +1,106 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { Button } from "@/app/components/button";
-import type { Product, Winery } from "@/app/lib/content-types";
-import { findWineBySlug } from "@/app/lib/wine-slug";
+import type { Availability, CountryId, Product, Winery } from "@/app/lib/content-types";
+import { AVAILABILITY_LABELS } from "@/app/lib/content-types";
+import { COUNTRY_DEFINITIONS, COUNTRY_LABELS, COUNTRY_ORDER } from "@/app/lib/regions";
+import { Field, FormStatus, Section, inputClassName, listValue } from "./form-fields";
 import ImageUpload from "./image-upload";
 import type { WineryFormState } from "../vinarstvi/actions";
 
 type WineryFormProps = {
     winery?: Winery;
-    products: Product[];
+    /** Wines already linked to this winery (via winerySlug or legacy wineSlugs). */
+    linkedWines?: Product[];
     action: (prevState: WineryFormState, formData: FormData) => Promise<WineryFormState>;
     submitLabel: string;
 };
 
 const initialState: WineryFormState = {};
 
-function Field({
-    label,
-    children,
-    required,
-    hint,
-}: {
-    label: string;
-    children: React.ReactNode;
-    required?: boolean;
-    hint?: string;
-}) {
-    return (
-        <div>
-            <label className="mb-1.5 block font-sans text-sm text-black/70">
-                {label}
-                {required ? " *" : ""}
-            </label>
-            {children}
-            {hint ? <p className="mt-1.5 font-sans text-xs text-black/45">{hint}</p> : null}
-        </div>
-    );
-}
-
-const inputClassName =
-    "w-full rounded-xl border border-black/15 px-4 py-3 font-sans text-black outline-none focus:border-black/40";
-
-const compactButtonClass = "px-4 py-2.5 sm:px-8 sm:py-3.5";
-
-function moveItem<T>(items: T[], index: number, direction: -1 | 1): T[] {
-    const nextIndex = index + direction;
-    if (nextIndex < 0 || nextIndex >= items.length) {
-        return items;
-    }
-
-    const copy = [...items];
-    const [item] = copy.splice(index, 1);
-    copy.splice(nextIndex, 0, item);
-    return copy;
-}
-
-export default function WineryForm({ winery, products, action, submitLabel }: WineryFormProps) {
+export default function WineryForm({ winery, linkedWines = [], action, submitLabel }: WineryFormProps) {
     const [state, formAction, pending] = useActionState(action, initialState);
     const [logo, setLogo] = useState(winery?.logo ?? "");
     const [tileImage, setTileImage] = useState(winery?.tileImage ?? "");
     const [heroImage, setHeroImage] = useState(winery?.heroImage ?? "");
-    const [wineSlugs, setWineSlugs] = useState<string[]>(winery?.wineSlugs ?? []);
-    const [selectedId, setSelectedId] = useState("");
+    const [gallery, setGallery] = useState<string[]>(winery?.galleryImages ?? []);
+    const [country, setCountry] = useState<CountryId>(winery?.countrySlug ?? "italy");
 
-    const selectedWines = useMemo(
-        () =>
-            wineSlugs
-                .map((slug) => findWineBySlug(products, slug))
-                .filter((wine): wine is Product => Boolean(wine)),
-        [wineSlugs, products],
+    const regioneOptions = useMemo(
+        () => [...COUNTRY_DEFINITIONS[country].regions].sort((a, b) => a.localeCompare(b, "cs")),
+        [country],
     );
-
-    const availableProducts = products.filter(
-        (product) => !selectedWines.some((wine) => wine.id === product.id),
-    );
-    const pickerId =
-        availableProducts.some((product) => product.id === selectedId)
-            ? selectedId
-            : (availableProducts[0]?.id ?? "");
-
-    const addSelectedWine = () => {
-        const product = products.find((item) => item.id === pickerId) ?? availableProducts[0];
-        if (!product) return;
-        if (wineSlugs.includes(product.slug)) return;
-        setWineSlugs([...wineSlugs, product.slug]);
-        const remaining = availableProducts.filter((item) => item.id !== product.id);
-        setSelectedId(remaining[0]?.id ?? "");
-    };
 
     return (
         <form action={formAction} className="max-w-2xl space-y-8">
-            <input type="hidden" name="wineSlugs" value={JSON.stringify(wineSlugs)} />
+            <input type="hidden" name="galleryImages" value={JSON.stringify(gallery)} />
 
             <div className="space-y-6">
                 <Field label="Název" required>
                     <input name="name" defaultValue={winery?.name} required className={inputClassName} />
                 </Field>
 
-                <Field label="Země" required hint="Text na detailu, např. Itálie.">
-                    <input
-                        name="country"
-                        defaultValue={winery?.country ?? "Itálie"}
-                        required
-                        className={inputClassName}
-                    />
+                <Field
+                    label="Slug (adresa)"
+                    hint="Na tento slug odkazují vína polem „Vinařství“. Prázdné = vytvoří se z názvu."
+                >
+                    <input name="slug" defaultValue={winery?.slug} className={inputClassName} />
                 </Field>
+
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Field label="Země" required>
+                        <select
+                            name="countrySlug"
+                            value={country}
+                            onChange={(event) => setCountry(event.target.value as CountryId)}
+                            className={inputClassName}
+                        >
+                            {COUNTRY_ORDER.map((id) => (
+                                <option key={id} value={id}>
+                                    {COUNTRY_LABELS[id]}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                    <Field label="Region (mapa)" hint="Správní region shodný s mapou a víny.">
+                        <select
+                            name="regione"
+                            key={`regione-${country}`}
+                            defaultValue={winery?.regione ?? ""}
+                            className={inputClassName}
+                        >
+                            <option value="">— nevybráno —</option>
+                            {regioneOptions.map((regione) => (
+                                <option key={regione} value={regione}>
+                                    {regione}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                </div>
+
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Field label="Podoblast" hint="Např. Barolo, Montalcino, Etna.">
+                        <input name="subregion" defaultValue={winery?.subregion} className={inputClassName} />
+                    </Field>
+                    <Field label="Dostupnost">
+                        <select
+                            name="availability"
+                            defaultValue={winery?.availability ?? ""}
+                            className={inputClassName}
+                        >
+                            <option value="">— neuvedeno —</option>
+                            {(Object.keys(AVAILABILITY_LABELS) as Availability[]).map((key) => (
+                                <option key={key} value={key}>
+                                    {AVAILABILITY_LABELS[key]}
+                                </option>
+                            ))}
+                        </select>
+                    </Field>
+                </div>
 
                 <Field label="Popis" required>
                     <textarea
@@ -117,15 +111,53 @@ export default function WineryForm({ winery, products, action, submitLabel }: Wi
                         className={`${inputClassName} resize-y`}
                     />
                 </Field>
+            </div>
 
-                <ImageUpload
-                    name="logo"
-                    value={logo}
-                    onChange={setLogo}
-                    label="Logo (volitelné)"
-                    variant="logo"
-                />
+            <Section title="Vinař a filozofie">
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Field label="Vinař" hint="Pokud se liší od názvu usedlosti.">
+                        <input name="winemaker" defaultValue={winery?.winemaker} className={inputClassName} />
+                    </Field>
+                    <Field label="Web vinařství">
+                        <input
+                            name="website"
+                            type="url"
+                            defaultValue={winery?.website}
+                            placeholder="https://"
+                            className={inputClassName}
+                        />
+                    </Field>
+                </div>
+                <Field label="Filozofie" hint="Jednověté motto na detail stránky.">
+                    <input name="philosophy" defaultValue={winery?.philosophy} className={inputClassName} />
+                </Field>
+            </Section>
 
+            <Section title="Odznaky a vyhledávání">
+                <Field label="Certifikace" hint="Oddělte čárkou: Demeter, Biodynamika, Bio, Naturální.">
+                    <input
+                        name="certifications"
+                        defaultValue={listValue(winery?.certifications)}
+                        className={inputClassName}
+                    />
+                </Field>
+                <Field label="Ocenění" hint="Oddělte čárkou, např. Tre Bicchieri.">
+                    <input name="awards" defaultValue={listValue(winery?.awards)} className={inputClassName} />
+                </Field>
+                <Field
+                    label="Klíčová slova pro hledání"
+                    hint="Synonyma a varianty, oddělte čárkou — např. jméno vinaře."
+                >
+                    <input
+                        name="searchKeywords"
+                        defaultValue={listValue(winery?.searchKeywords)}
+                        className={inputClassName}
+                    />
+                </Field>
+            </Section>
+
+            <Section title="Fotky">
+                <ImageUpload name="logo" value={logo} onChange={setLogo} label="Logo (volitelné)" variant="logo" />
                 <ImageUpload
                     name="tileImage"
                     value={tileImage}
@@ -133,7 +165,6 @@ export default function WineryForm({ winery, products, action, submitLabel }: Wi
                     label="Fotka na mřížce *"
                     variant="landscape"
                 />
-
                 <ImageUpload
                     name="heroImage"
                     value={heroImage}
@@ -141,116 +172,68 @@ export default function WineryForm({ winery, products, action, submitLabel }: Wi
                     label="Hero fotka na detailu *"
                     variant="landscape"
                 />
-            </div>
 
-            <fieldset className="space-y-5 border-t border-black/10 pt-8">
-                <legend className="font-serif text-xl text-black">Vína vinařství</legend>
+                <div className="space-y-3">
+                    <p className="font-sans text-sm text-black/70">Galerie (vinice, sklep)</p>
+                    {gallery.length > 0 ? (
+                        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            {gallery.map((url, index) => (
+                                <li key={`${url}-${index}`} className="relative">
+                                    <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-black/5">
+                                        <Image src={url} alt="" fill className="object-cover" sizes="200px" />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setGallery(gallery.filter((_, i) => i !== index))}
+                                        className="mt-1 font-sans text-xs text-red-700 hover:underline"
+                                    >
+                                        Odebrat
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
+                    <ImageUpload
+                        name="_galleryUpload"
+                        value=""
+                        onChange={(url) => {
+                            if (url) setGallery((current) => [...current, url]);
+                        }}
+                        label="Přidat fotku do galerie"
+                        variant="landscape"
+                    />
+                </div>
+            </Section>
+
+            <Section title="Vína vinařství">
                 <p className="font-sans text-sm text-black/60">
-                    Pořadí na detailu stránky. Vína bereme z katalogu.
+                    Vína se přiřazují automaticky — u každého vína vyberte toto vinařství (pole „Vinařství“),
+                    nebo použijte <code>winerySlug</code> v importu.
                 </p>
-
-                {products.length === 0 ? (
-                    <p className="font-sans text-sm text-black/50">Nejdřív přidejte vína do katalogu.</p>
+                {linkedWines.length === 0 ? (
+                    <p className="font-sans text-sm text-black/50">Zatím žádná přiřazená vína.</p>
                 ) : (
-                    <div className="flex flex-wrap items-end gap-3">
-                        <div className="w-full flex-1 sm:min-w-[220px]">
-                            <label className="mb-1.5 block font-sans text-sm text-black/70">
-                                Přidat z katalogu
-                            </label>
-                            <select
-                                value={pickerId}
-                                onChange={(event) => setSelectedId(event.target.value)}
-                                disabled={availableProducts.length === 0}
-                                className={inputClassName}
-                            >
-                                {availableProducts.map((product) => (
-                                    <option key={product.id} value={product.id}>
-                                        {product.name}
-                                    </option>
-                                ))}
-                                {availableProducts.length === 0 ? (
-                                    <option value="">Všechna vína jsou přiřazena</option>
-                                ) : null}
-                            </select>
-                        </div>
-                        <Button
-                            type="button"
-                            variant="gold"
-                            className="w-full sm:w-auto"
-                            disabled={availableProducts.length === 0}
-                            onClick={addSelectedWine}
-                        >
-                            Přidat
-                        </Button>
-                    </div>
+                    <ul className="divide-y divide-black/5 rounded-2xl border border-black/10 bg-white">
+                        {linkedWines.map((wine) => (
+                            <li key={wine.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                                <span className="font-sans text-sm text-black">
+                                    {wine.name} <span className="text-black/45">{wine.vintage}</span>
+                                </span>
+                                <Link
+                                    href={`/admin/vina/${wine.id}`}
+                                    className="font-sans text-sm text-black/70 underline-offset-2 hover:underline"
+                                >
+                                    Upravit
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
                 )}
+            </Section>
 
-                {selectedWines.map((wine, index) => (
-                    <div key={wine.id} className="rounded-2xl border border-black/10 bg-white p-5">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="flex items-center gap-4">
-                                <div className="relative h-20 w-12">
-                                    <Image
-                                        src={wine.image}
-                                        alt={wine.name}
-                                        fill
-                                        className="object-contain"
-                                        sizes="48px"
-                                    />
-                                </div>
-                                <div>
-                                    <p className="font-serif text-xl text-black">{wine.name}</p>
-                                    <p className="font-sans text-xs text-black/50">Slug: {wine.slug}</p>
-                                </div>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                                <Button
-                                    type="button"
-                                    variant="gold"
-                                    className={compactButtonClass}
-                                    onClick={() => setWineSlugs(moveItem(wineSlugs, index, -1))}
-                                >
-                                    ↑
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="gold"
-                                    className={compactButtonClass}
-                                    onClick={() => setWineSlugs(moveItem(wineSlugs, index, 1))}
-                                >
-                                    ↓
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="black"
-                                    className={compactButtonClass}
-                                    onClick={() =>
-                                        setWineSlugs(wineSlugs.filter((_, itemIndex) => itemIndex !== index))
-                                    }
-                                >
-                                    Odebrat
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-                ))}
-            </fieldset>
+            <FormStatus error={state.error} success={state.success} />
 
-            {state.error ? (
-                <p className="rounded-xl bg-red-50 px-4 py-3 font-sans text-sm text-red-700">{state.error}</p>
-            ) : null}
-
-            {state.success ? (
-                <p className="rounded-xl bg-green-50 px-4 py-3 font-sans text-sm text-green-800">
-                    {state.success}
-                </p>
-            ) : null}
-
-            <Button
-                type="submit"
-                disabled={pending || !tileImage || !heroImage}
-                className="w-full sm:w-auto"
-            >
+            <Button type="submit" disabled={pending || !tileImage || !heroImage} className="w-full sm:w-auto">
                 {pending ? "Ukládám…" : submitLabel}
             </Button>
         </form>

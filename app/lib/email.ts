@@ -1,12 +1,28 @@
 import { Resend } from "resend";
 import type { InquirySettings } from "./content-types";
 
+export type InquiryLine = {
+    /** "Vinařství – Název vína (ročník, formát)" */
+    label: string;
+    quantity: number;
+};
+
 export type InquiryPayload = {
     name: string;
     email: string;
     phone: string;
     note: string;
-    wines: string[];
+    adviceNote: string;
+    winery: string;
+    items: InquiryLine[];
+};
+
+export type ContactPayload = {
+    name: string;
+    email: string;
+    phone: string;
+    topic: string;
+    message: string;
 };
 
 function getResendClient(): Resend {
@@ -29,23 +45,71 @@ function getFromEmail(): string {
     return fromEmail;
 }
 
-function buildEmailBody(inquiry: InquiryPayload): string {
+function bottles(count: number): string {
+    if (count === 1) return "1 lahev";
+    if (count >= 2 && count <= 4) return `${count} lahve`;
+    return `${count} lahví`;
+}
+
+export function buildInquiryEmailBody(inquiry: InquiryPayload): string {
+    const total = inquiry.items.reduce((sum, item) => sum + item.quantity, 0);
     const winesList =
-        inquiry.wines.length > 0 ? inquiry.wines.map((wine) => `  - ${wine}`).join("\n") : "  (žádná)";
+        inquiry.items.length > 0
+            ? inquiry.items.map((item) => `  - ${item.label} – ${item.quantity} ks`).join("\n")
+            : "  (žádná — viz poznámka)";
 
     return [
-        "Nová poptávka vín z webu Soledivino",
+        "Nová nezávazná poptávka vín z webu Soledivino",
         "",
         `Jméno: ${inquiry.name}`,
         `E-mail: ${inquiry.email}`,
         `Telefon: ${inquiry.phone || "—"}`,
-        "",
-        "Poznámka:",
-        inquiry.note || "—",
+        "Věk 18+: potvrzeno",
+        ...(inquiry.winery ? ["", `Poptávka z vinařství: ${inquiry.winery}`] : []),
         "",
         "Vybraná vína:",
         winesList,
+        ...(inquiry.items.length > 0 ? [`Celkem: ${bottles(total)}`] : []),
+        "",
+        "Prosba o radu s výběrem:",
+        inquiry.adviceNote || "—",
+        "",
+        "Poznámka:",
+        inquiry.note || "—",
     ].join("\n");
+}
+
+function buildContactEmailBody(contact: ContactPayload): string {
+    return [
+        "Nový dotaz z kontaktního formuláře Soledivino",
+        "",
+        `Téma: ${contact.topic}`,
+        `Jméno: ${contact.name}`,
+        `E-mail: ${contact.email}`,
+        `Telefon: ${contact.phone || "—"}`,
+        "Věk 18+: potvrzeno",
+        "",
+        "Zpráva:",
+        contact.message,
+    ].join("\n");
+}
+
+async function send({
+    to,
+    replyTo,
+    subject,
+    text,
+}: {
+    to: string;
+    replyTo: string;
+    subject: string;
+    text: string;
+}) {
+    const resend = getResendClient();
+    const { error } = await resend.emails.send({ from: getFromEmail(), to, replyTo, subject, text });
+    if (error) {
+        throw new Error(error.message);
+    }
 }
 
 export async function sendInquiryEmail({
@@ -55,18 +119,25 @@ export async function sendInquiryEmail({
     settings: InquirySettings;
     inquiry: InquiryPayload;
 }): Promise<void> {
-    const resend = getResendClient();
-    const from = getFromEmail();
-
-    const { error } = await resend.emails.send({
-        from,
+    await send({
         to: settings.recipientEmail,
         replyTo: inquiry.email,
-        subject: settings.subject,
-        text: buildEmailBody(inquiry),
+        subject: inquiry.winery ? `${settings.subject} (${inquiry.winery})` : settings.subject,
+        text: buildInquiryEmailBody(inquiry),
     });
+}
 
-    if (error) {
-        throw new Error(error.message);
-    }
+export async function sendContactEmail({
+    settings,
+    contact,
+}: {
+    settings: InquirySettings;
+    contact: ContactPayload;
+}): Promise<void> {
+    await send({
+        to: settings.recipientEmail,
+        replyTo: contact.email,
+        subject: `${settings.contactSubject} — ${contact.topic}`,
+        text: buildContactEmailBody(contact),
+    });
 }

@@ -1,11 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { saveWineries } from "@/app/lib/content-actions";
+import { saveProducts, saveWineries } from "@/app/lib/content-actions";
 import { getProductsRaw, getWineriesRaw } from "@/app/lib/content";
 import type { Winery } from "@/app/lib/content-types";
 import { newId } from "@/app/lib/content-migrate";
-import { findWineBySlug, toWineSlug } from "@/app/lib/wine-slug";
+import { normalizeCertifications, optionalList, resolveAvailability } from "@/app/lib/catalog-fields";
+import { COUNTRY_DEFINITIONS, COUNTRY_LABELS, isCountryId } from "@/app/lib/regions";
+import { toWineSlug } from "@/app/lib/wine-slug";
 import { parseWineryImportPayload } from "@/app/lib/winery-import";
 
 export type WineryFormState = {
@@ -13,59 +15,66 @@ export type WineryFormState = {
     success?: string;
 };
 
-function parseWineSlugs(formData: FormData, products: { slug: string; name: string }[]): string[] {
-    const raw = String(formData.get("wineSlugs") ?? "[]");
-    let parsed: unknown;
+function parseGallery(formData: FormData): string[] | undefined {
     try {
-        parsed = JSON.parse(raw);
+        const parsed = JSON.parse(String(formData.get("galleryImages") ?? "[]")) as unknown;
+        if (!Array.isArray(parsed)) return undefined;
+        const urls = parsed.filter((item): item is string => typeof item === "string" && Boolean(item.trim()));
+        return urls.length > 0 ? urls : undefined;
     } catch {
-        return [];
+        return undefined;
     }
+}
 
-    if (!Array.isArray(parsed)) return [];
-
-    const slugs: string[] = [];
-    const seen = new Set<string>();
-    for (const item of parsed) {
-        if (typeof item !== "string" || !item.trim()) continue;
-        const wine = findWineBySlug(products, item.trim());
-        if (!wine || seen.has(wine.slug)) continue;
-        seen.add(wine.slug);
-        slugs.push(wine.slug);
-    }
-    return slugs;
+function text(formData: FormData, key: string): string | undefined {
+    const value = String(formData.get(key) ?? "").trim();
+    return value || undefined;
 }
 
 async function parseWineryForm(formData: FormData, existing?: Winery): Promise<Winery | { error: string }> {
     const name = String(formData.get("name") ?? "").trim();
-    const country = String(formData.get("country") ?? "").trim();
+    const countryRaw = String(formData.get("countrySlug") ?? "").trim();
     const description = String(formData.get("description") ?? "").trim();
     const tileImage = String(formData.get("tileImage") ?? "").trim();
     const heroImage = String(formData.get("heroImage") ?? "").trim();
     const logo = String(formData.get("logo") ?? "").trim();
 
-    if (!name || !country || !description || !tileImage || !heroImage) {
+    if (!name || !isCountryId(countryRaw) || !description || !tileImage || !heroImage) {
         return { error: "Vyplňte všechna povinná pole." };
     }
 
-    const slug = toWineSlug(name);
+    const slug = toWineSlug(text(formData, "slug") ?? existing?.slug ?? name);
     if (!slug) {
         return { error: "Z názvu nelze vytvořit adresu stránky." };
     }
 
-    const products = await getProductsRaw();
-    const wineSlugs = parseWineSlugs(formData, products);
+    const regione = text(formData, "regione");
+    const website = text(formData, "website");
+    if (website && !/^https?:\/\//i.test(website)) {
+        return { error: "Web musí začínat https:// nebo http://." };
+    }
 
     return {
         id: existing?.id ?? newId(),
         slug,
         name,
-        country,
+        country: COUNTRY_LABELS[countryRaw],
+        countrySlug: countryRaw,
+        regione: regione && COUNTRY_DEFINITIONS[countryRaw].regions.includes(regione) ? regione : undefined,
+        subregion: text(formData, "subregion"),
         description,
         logo: logo || undefined,
         tileImage,
         heroImage,
-        wineSlugs,
+        galleryImages: parseGallery(formData),
+        winemaker: text(formData, "winemaker"),
+        philosophy: text(formData, "philosophy"),
+        website,
+        certifications: normalizeCertifications(formData.get("certifications")),
+        awards: optionalList(formData.get("awards")),
+        availability: resolveAvailability(formData.get("availability")),
+        searchKeywords: optionalList(formData.get("searchKeywords")),
+        wineSlugs: existing?.wineSlugs ?? [],
     };
 }
 
@@ -110,6 +119,18 @@ export async function updateWineryAction(
 
     const updated = wineries.map((winery) => (winery.id === id ? parsed : winery));
     await saveWineries(updated);
+
+    if (parsed.slug !== existing.slug) {
+        const products = await getProductsRaw();
+        if (products.some((wine) => wine.winerySlug === existing.slug)) {
+            await saveProducts(
+                products.map((wine) =>
+                    wine.winerySlug === existing.slug ? { ...wine, winerySlug: parsed.slug } : wine,
+                ),
+            );
+        }
+    }
+
     return { success: "Změny byly uloženy." };
 }
 

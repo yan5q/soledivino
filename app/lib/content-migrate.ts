@@ -4,18 +4,22 @@ import featuredJson from "@/app/data/nas-vyber-wines.json";
 import contactJson from "@/app/data/contact.json";
 import inquirySettingsJson from "@/app/data/inquiry-settings.json";
 import wineriesJson from "@/app/data/wineries.json";
+import legalPagesJson from "@/app/data/legal-pages.json";
+import siteSettingsJson from "@/app/data/site-settings.json";
 import type {
     CarouselItem,
     Contact,
     FeaturedItem,
     InquirySettings,
+    LegalPages,
     NaturalCategory,
     Product,
     ProductionStyle,
+    SiteSettings,
     WineType,
     Winery,
 } from "./content-types";
-import { inferCountryFromRegione, resolveCountryId } from "./product-country";
+import { inferCountryFromRegione, normalizeWinery, resolveCountryId } from "./product-country";
 import { toWineSlug } from "./wine-slug";
 
 type LegacyProduct = {
@@ -186,7 +190,7 @@ export function defaultProducts(): Product[] {
             color: wine.color,
             image: wine.image,
             description: wine.description,
-            alcohol: "xx%",
+            alcohol: null,
             volume: "0.75l",
             vintage: "2020",
             ...SAMPLE_NARRATIVES[wine.name],
@@ -223,12 +227,16 @@ export function defaultInquirySettings(): InquirySettings {
     return inquirySettingsJson as InquirySettings;
 }
 
+export function defaultLegalPages(): LegalPages {
+    return legalPagesJson as LegalPages;
+}
+
+export function defaultSiteSettings(): SiteSettings {
+    return siteSettingsJson as SiteSettings;
+}
+
 export function defaultWineries(): Winery[] {
-    return (wineriesJson as Winery[]).map((winery) => ({
-        ...winery,
-        logo: winery.logo || undefined,
-        wineSlugs: winery.wineSlugs ?? [],
-    }));
+    return (wineriesJson as Winery[]).map(normalizeWinery);
 }
 
 export function newId(): string {

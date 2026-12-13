@@ -11,6 +11,8 @@ const navItems = [
     { href: "/admin/domovska-stranka", label: "Domovská stránka" },
     { href: "/admin/kontakt", label: "Kontakt" },
     { href: "/admin/poptavka", label: "Poptávka" },
+    { href: "/admin/pravni", label: "Právní stránky" },
+    { href: "/admin/nastaveni", label: "Nastavení webu" },
 ];
 
 function MenuIcon({ open }: { open: boolean }) {

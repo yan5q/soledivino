@@ -1,19 +1,28 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
-import { toWineSlug } from "./wine-slug";
+import { DEFAULT_BOTTLE_FORMAT } from "./content-types";
 
+/** One line of the inquiry: a wine in a given bottle format with a quantity. */
 export type SelectedWine = {
-    name: string;
     slug: string;
+    /** Display name, kept as a fallback when the wine leaves the catalog. */
+    name: string;
+    format: string;
+    quantity: number;
 };
+
+export const MAX_QUANTITY = 999;
 
 type WineSelectionContextValue = {
     selectedWines: SelectedWine[];
-    addWine: (name: string) => void;
-    removeWine: (slug: string) => void;
+    totalBottles: number;
+    addWine: (wine: { slug: string; name: string }, format?: string, quantity?: number) => void;
+    setQuantity: (slug: string, format: string, quantity: number) => void;
+    removeWine: (slug: string, format: string) => void;
     clearWines: () => void;
-    isSelected: (name: string) => boolean;
+    quantityOf: (slug: string, format: string) => number;
+    isSelected: (slug: string) => boolean;
 };
 
 const STORAGE_KEY = "soledivino-selected-wines";
@@ -26,10 +35,6 @@ const listeners = new Set<() => void>();
 let cachedRaw: string | null | undefined;
 let cachedSnapshot: SelectedWine[] = EMPTY_WINES;
 
-function invalidateCache() {
-    cachedRaw = undefined;
-}
-
 function emitChange() {
     for (const listener of listeners) {
         listener();
@@ -41,7 +46,7 @@ function subscribe(listener: () => void) {
 
     const handleStorage = (event: StorageEvent) => {
         if (event.key === STORAGE_KEY) {
-            invalidateCache();
+            cachedRaw = undefined;
             listener();
         }
     };
@@ -52,6 +57,37 @@ function subscribe(listener: () => void) {
         listeners.delete(listener);
         window.removeEventListener("storage", handleStorage);
     };
+}
+
+export function clampQuantity(value: number): number {
+    if (!Number.isFinite(value)) return 1;
+    return Math.min(MAX_QUANTITY, Math.max(0, Math.round(value)));
+}
+
+/** Accepts the current shape and the legacy `{ name, slug }` shape. */
+function sanitize(raw: unknown): SelectedWine[] {
+    if (!Array.isArray(raw)) return EMPTY_WINES;
+    const out: SelectedWine[] = [];
+    for (const item of raw) {
+        if (!item || typeof item !== "object") continue;
+        const record = item as Record<string, unknown>;
+        const slug = typeof record.slug === "string" ? record.slug : "";
+        if (!slug) continue;
+        const name = typeof record.name === "string" ? record.name : slug;
+        const format =
+            typeof record.format === "string" && record.format.trim()
+                ? record.format
+                : DEFAULT_BOTTLE_FORMAT;
+        const quantity = clampQuantity(typeof record.quantity === "number" ? record.quantity : 1);
+        if (quantity < 1) continue;
+        const existing = out.find((wine) => wine.slug === slug && wine.format === format);
+        if (existing) {
+            existing.quantity = clampQuantity(existing.quantity + quantity);
+        } else {
+            out.push({ slug, name, format, quantity });
+        }
+    }
+    return out;
 }
 
 function readStoredWines(): SelectedWine[] {
@@ -67,14 +103,7 @@ function readStoredWines(): SelectedWine[] {
         }
 
         cachedRaw = raw;
-
-        if (!raw) {
-            cachedSnapshot = EMPTY_WINES;
-            return cachedSnapshot;
-        }
-
-        const parsed = JSON.parse(raw) as SelectedWine[];
-        cachedSnapshot = Array.isArray(parsed) ? parsed : EMPTY_WINES;
+        cachedSnapshot = raw ? sanitize(JSON.parse(raw)) : EMPTY_WINES;
         return cachedSnapshot;
     } catch {
         cachedRaw = null;
@@ -94,40 +123,79 @@ function writeStoredWines(wines: SelectedWine[]) {
 export function WineSelectionProvider({ children }: { children: React.ReactNode }) {
     const selectedWines = useSyncExternalStore(subscribe, readStoredWines, () => EMPTY_WINES);
 
-    const addWine = useCallback((name: string) => {
-        const slug = toWineSlug(name);
+    const setQuantity = useCallback((slug: string, format: string, quantity: number) => {
+        const next = clampQuantity(quantity);
         const current = readStoredWines();
-
-        if (current.some((wine) => wine.slug === slug)) {
+        if (next < 1) {
+            writeStoredWines(current.filter((wine) => !(wine.slug === slug && wine.format === format)));
             return;
         }
-
-        writeStoredWines([...current, { name, slug }]);
+        writeStoredWines(
+            current.map((wine) =>
+                wine.slug === slug && wine.format === format ? { ...wine, quantity: next } : wine,
+            ),
+        );
     }, []);
 
-    const removeWine = useCallback((slug: string) => {
+    const addWine = useCallback(
+        (wine: { slug: string; name: string }, format = DEFAULT_BOTTLE_FORMAT, quantity = 1) => {
+            const current = readStoredWines();
+            const existing = current.find((item) => item.slug === wine.slug && item.format === format);
+            if (existing) {
+                writeStoredWines(
+                    current.map((item) =>
+                        item === existing
+                            ? { ...item, quantity: clampQuantity(item.quantity + quantity) }
+                            : item,
+                    ),
+                );
+                return;
+            }
+            writeStoredWines([
+                ...current,
+                { slug: wine.slug, name: wine.name, format, quantity: Math.max(1, clampQuantity(quantity)) },
+            ]);
+        },
+        [],
+    );
+
+    const removeWine = useCallback((slug: string, format: string) => {
         const current = readStoredWines();
-        writeStoredWines(current.filter((wine) => wine.slug !== slug));
+        writeStoredWines(current.filter((wine) => !(wine.slug === slug && wine.format === format)));
     }, []);
 
     const clearWines = useCallback(() => {
         writeStoredWines([]);
     }, []);
 
+    const quantityOf = useCallback(
+        (slug: string, format: string) =>
+            selectedWines.find((wine) => wine.slug === slug && wine.format === format)?.quantity ?? 0,
+        [selectedWines],
+    );
+
     const isSelected = useCallback(
-        (name: string) => selectedWines.some((wine) => wine.slug === toWineSlug(name)),
+        (slug: string) => selectedWines.some((wine) => wine.slug === slug),
+        [selectedWines],
+    );
+
+    const totalBottles = useMemo(
+        () => selectedWines.reduce((sum, wine) => sum + wine.quantity, 0),
         [selectedWines],
     );
 
     const value = useMemo(
         () => ({
             selectedWines,
+            totalBottles,
             addWine,
+            setQuantity,
             removeWine,
             clearWines,
+            quantityOf,
             isSelected,
         }),
-        [selectedWines, addWine, removeWine, clearWines, isSelected],
+        [selectedWines, totalBottles, addWine, setQuantity, removeWine, clearWines, quantityOf, isSelected],
     );
 
     return <WineSelectionContext.Provider value={value}>{children}</WineSelectionContext.Provider>;
@@ -141,4 +209,10 @@ export function useWineSelection() {
     }
 
     return context;
+}
+
+export function bottlesLabel(count: number): string {
+    if (count === 1) return "1 lahev";
+    if (count >= 2 && count <= 4) return `${count} lahve`;
+    return `${count} lahví`;
 }

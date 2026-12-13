@@ -11,7 +11,17 @@ import {
     COUNTRY_LABELS,
     COUNTRY_ORDER,
 } from "./regions";
-import { toWineSlug } from "./wine-slug";
+import {
+    normalizeCertifications,
+    optionalList,
+    parseAlcohol,
+    parseBool,
+    resolveAvailability,
+    resolveSubType,
+    resolveSweetness,
+} from "./catalog-fields";
+import { DEFAULT_ALLERGENS } from "./content-types";
+import { toWineSlug, uniqueSlug } from "./wine-slug";
 
 export const WINE_IMPORT_PLACEHOLDER_IMAGE = "/placeholder-wine.png";
 export const WINE_IMPORT_MAX_ITEMS = 300;
@@ -21,6 +31,8 @@ const TYPE_COLORS: Record<WineType, string> = {
     red: "#8B2D3D",
     white: "#A18136",
     rose: "#BF8993",
+    sparkling: "#B8A15A",
+    orange: "#C27A3A",
 };
 
 const PRODUCTION_STYLES = new Set<ProductionStyle>(["traditional", "modern"]);
@@ -42,7 +54,10 @@ export type ParseWineImportResult =
     | { ok: false; error: string }
     | {
           ok: true;
+          /** New wines to append. */
           wines: Product[];
+          /** Existing wines (same id) with imported changes merged in. */
+          updated: Product[];
           skipped: WineImportIssue[];
           failed: WineImportIssue[];
       };
@@ -305,18 +320,18 @@ for (const country of COUNTRY_ORDER) {
     }
 }
 
-function resolveCountry(value: unknown): CountryId | null {
+export function resolveCountry(value: unknown): CountryId | null {
     const key = normalizeKey(asText(value));
     return key ? (COUNTRY_ALIASES[key] ?? null) : null;
 }
 
-function resolveRegion(country: CountryId, value: unknown): string | null {
+export function resolveRegion(country: CountryId, value: unknown): string | null {
     const key = normalizeKey(asText(value));
     if (!key) return null;
     return REGION_INDEX[country].get(key) ?? null;
 }
 
-function inferCountryFromRegion(value: unknown): CountryId | null {
+export function inferCountryFromRegion(value: unknown): CountryId | null {
     const key = normalizeKey(asText(value));
     if (!key) return null;
 
@@ -344,6 +359,12 @@ function resolveType(value: unknown, name: string): WineType | null {
     }
     if (["rose", "ruzove", "ruzovevino", "rosato", "rosé", "pink"].includes(key)) {
         return "rose";
+    }
+    if (["sparkling", "sumive", "sumivevino", "spumante", "frizzante", "sekt", "petnat", "perlive"].includes(key)) {
+        return "sparkling";
+    }
+    if (["orange", "oranzove", "oranzovevino", "macerated", "macerovane", "amber"].includes(key)) {
+        return "orange";
     }
 
     return null;
@@ -472,9 +493,11 @@ export function parseWineImportPayload(raw: string, existing: Product[]): ParseW
         };
     }
 
-    const existingSlugs = new Set(existing.map((wine) => wine.slug || toWineSlug(wine.name)));
+    const existingBySlug = new Map(existing.map((wine) => [wine.slug || toWineSlug(wine.name), wine]));
+    const takenSlugs = new Set(existingBySlug.keys());
     const seenSlugs = new Set<string>();
     const wines: Product[] = [];
+    const updated: Product[] = [];
     const skipped: WineImportIssue[] = [];
     const failed: WineImportIssue[] = [];
 
@@ -519,45 +542,65 @@ export function parseWineImportPayload(raw: string, existing: Product[]): ParseW
             failed.push({
                 index,
                 name,
-                message: "Neznámý typ (type). Použijte red, white nebo rose.",
+                message: "Neznámý typ (type). Použijte red, white, rose, sparkling nebo orange.",
             });
             return;
         }
 
-        const slug = toWineSlug(name);
-        if (!slug) {
+        const baseSlug = toWineSlug(asText(record.slug) || name);
+        if (!baseSlug) {
             failed.push({ index, name, message: "Z názvu nelze vytvořit odkaz (slug)." });
             return;
         }
 
-        if (existingSlugs.has(slug) || seenSlugs.has(slug)) {
-            skipped.push({
-                index,
-                name,
-                message: existingSlugs.has(slug)
-                    ? "Víno se stejným názvem už v katalogu je."
-                    : "Duplicitní název v importním souboru.",
-            });
-            return;
+        const winerySlug = optionalText(record.winerySlug)
+            ? toWineSlug(asText(record.winerySlug))
+            : undefined;
+        const explicitSlug = Boolean(asText(record.slug));
+
+        // Same slug in the catalog = update, unless it clearly belongs to another winery
+        // (e.g. two wineries both make a "Barolo") — then prefix with the winery slug.
+        let slug = baseSlug;
+        let target = existingBySlug.get(slug);
+        if (
+            !explicitSlug &&
+            target &&
+            winerySlug &&
+            target.winerySlug &&
+            target.winerySlug !== winerySlug
+        ) {
+            slug = uniqueSlug(baseSlug, takenSlugs, winerySlug);
+            target = existingBySlug.get(slug);
+        }
+
+        if (seenSlugs.has(slug)) {
+            if (!explicitSlug && winerySlug) {
+                slug = uniqueSlug(baseSlug, takenSlugs, winerySlug);
+                target = existingBySlug.get(slug);
+            } else {
+                skipped.push({ index, name, message: "Duplicitní slug v importním souboru." });
+                return;
+            }
         }
 
         seenSlugs.add(slug);
+        takenSlugs.add(slug);
 
         const region =
             optionalText(record.region) ?? COUNTRY_LABELS[country];
 
-        wines.push({
-            id: crypto.randomUUID(),
+        const imported: Product = {
+            id: target?.id ?? crypto.randomUUID(),
             slug,
             name,
             country,
             region,
             regione,
             type,
-            color: resolveColor(record.color, type),
-            image: WINE_IMPORT_PLACEHOLDER_IMAGE,
+            color: asText(record.color) ? resolveColor(record.color, type) : (target?.color ?? TYPE_COLORS[type]),
+            image: optionalText(record.image) ?? target?.image ?? WINE_IMPORT_PLACEHOLDER_IMAGE,
             description,
-            alcohol: optionalText(record.alcohol) ?? "xx%",
+            alcohol: parseAlcohol(record.alcohol),
             volume: optionalText(record.volume) ?? "0.75l",
             vintage: optionalText(record.vintage) ?? "2020",
             aroma: optionalText(record.aroma),
@@ -571,21 +614,60 @@ export function parseWineImportPayload(raw: string, existing: Product[]): ParseW
             winemakerPhilosophy: optionalText(record.winemakerPhilosophy),
             emotionalTrace: optionalText(record.emotionalTrace),
             pairing: optionalText(record.pairing),
-        });
+            winerySlug,
+            grapes: optionalList(record.grapes),
+            appellation: optionalText(record.appellation),
+            sweetness: resolveSweetness(record.sweetness),
+            subType:
+                resolveSubType(record.subType) ??
+                (["petnat", "macerated", "macerovane"].includes(normalizeKey(asText(record.type)))
+                    ? resolveSubType(record.type)
+                    : undefined),
+            isFeatured: record.isFeatured === undefined ? undefined : parseBool(record.isFeatured),
+            allergens: optionalText(record.allergens) ?? DEFAULT_ALLERGENS,
+            servingTemp: optionalText(record.servingTemp),
+            agingPotential: optionalText(record.agingPotential),
+            certifications: normalizeCertifications(record.certifications),
+            awards: optionalList(record.awards),
+            bottleFormats: optionalList(record.bottleFormats),
+            editionNote: optionalText(record.editionNote),
+            availability: resolveAvailability(record.availability),
+            price: optionalText(record.price),
+            searchKeywords: optionalList(record.searchKeywords),
+        };
+
+        if (target) {
+            updated.push(imported);
+        } else {
+            wines.push(imported);
+        }
     });
 
-    return { ok: true, wines, skipped, failed };
+    return { ok: true, wines, updated, skipped, failed };
 }
 
 export const WINE_IMPORT_EXAMPLE = {
     name: "Barolo Bussia",
+    slug: "giovanni-rosso-barolo-bussia",
+    winerySlug: "giovanni-rosso",
     country: "italy",
     region: "Itálie",
     regione: "Piemonte",
+    appellation: "Barolo DOCG",
     type: "red",
+    grapes: ["Nebbiolo"],
+    sweetness: "dry",
     alcohol: "14%",
     volume: "0.75l",
     vintage: "2019",
+    bottleFormats: ["0,75 l", "Magnum 1,5 l"],
+    availability: "in_stock",
+    isFeatured: true,
+    certifications: ["Bio"],
+    awards: ["Tre Bicchieri"],
+    allergens: "Obsahuje siřičitany",
+    servingTemp: "16–18 °C",
+    agingPotential: "15+ let",
     description:
         "Robustní a harmonické Barolo s jasnou minerálností a hlubokými tóny červeného ovoce.",
     aroma: "Třešně, fialky, růže a jemný kouř s nádechem tabáku.",
@@ -601,6 +683,7 @@ export const WINE_IMPORT_EXAMPLE = {
     naturalCategory: "low-intervention",
     pairing: "Hovězí ragú, houbové risotto, zralé sýry a pečená zvěřina.",
     emotionalTrace: "Tiché, noblesní víno k pomalému večeru.",
+    searchKeywords: ["nebbiolo", "barolo", "magnum", "piemont"],
 };
 
 export function getWineImportExampleJson(): string {
@@ -626,7 +709,8 @@ VÝSTUP
 - Vrať POUZE validní JSON — nic jiného. Žádný komentář, žádný úvod, žádné markdown plotýnky (\`\`\`).
 - Kořen je pole objektů: [ { ... }, { ... } ]
 - Kódování UTF-8. Soubor pojmenuj wines-import.json.
-- Nepřidávej pole id, slug, image, color — ty doplníme my automaticky.
+- Nepřidávej pole id, image, color — ty doplníme my automaticky.
+- Stejný slug jako u existujícího vína = AKTUALIZACE (fotka a barva zůstanou). Nový slug = nové víno.
 - Klíče piš přesně anglicky (name, country, regione, …). Hodnoty popisů piš česky.
 
 POVINNÁ POLE u každého vína (všechna musí být vyplněná)
@@ -634,13 +718,34 @@ POVINNÁ POLE u každého vína (všechna musí být vyplněná)
 - country — přesně jedna hodnota z: ${countryIds}
 - region — český název země na kartě / detailu; musí odpovídat country (viz tabulka níže), např. "Itálie", "Španělsko", "Česko"
 - regione — přesný název správního regionu ze seznamu REGIONY níže (NE apelace typu Barolo / Chianti / Bordeaux / Rioja / Douro)
-- type — přesně: "red" | "white" | "rose"
-- alcohol — např. "13,5 %" nebo "14%". Pokud v podkladech chybí, použij "xx%"
+- type — "red" | "white" | "rose" | "sparkling" | "orange" (šumivá a macerovaná vína mají vlastní typ)
+- alcohol — např. "13,5 %" nebo "14%". Pokud v podkladech chybí nebo není ověřený, použij null (NE "xx%")
 - volume — např. "0.75l". Pokud chybí, použij "0.75l"
 - vintage — ročník, např. "2021". Pokud chybí, použij "2020"
 - description — krátký úvod na detail vína, 1–3 věty česky
 
-DOPORUČENÁ POLE (vyplň vždy, když to z podkladů jde; jinak pole úplně vynech)
+PROPOJENÍ S VINAŘSTVÍM (vyplň vždy)
+- slug — URL víno, malými písmeny bez diakritiky, doporučeně "<winerySlug>-<název>", např. "giovanni-rosso-barolo-bussia". Musí být unikátní.
+- winerySlug — slug vinařství ze souboru wineries-import.json (např. "giovanni-rosso"). Detail vinařství z něj automaticky vypíše všechna jeho vína.
+
+KATALOGOVÁ POLE (vyplň, když to z podkladů jde; jinak pole vynech)
+- grapes — pole odrůd, originální názvy: ["Nebbiolo"], ["Riesling"], ["Grüner Veltliner"]
+- appellation — apelace, např. "Barolo DOCG", "Etna DOC", "Mosel"
+- sweetness — "dry" | "off-dry" | "semi-sweet" | "sweet" (u německých ryzlinků vždy vyplň: trocken = dry, feinherb/halbtrocken = off-dry, Kabinett/Spätlese sladké = semi-sweet/sweet)
+- subType — "pet-nat" | "metodo-classico" | "col-fondo" | "macerated" (jen pokud sedí)
+- isFeatured — true u vín označených v podkladech jako „prodávat“ / doporučené
+- certifications — pole: "Demeter" | "Biodynamika" | "Bio" | "Naturální"
+- awards — pole ocenění / bodů / průvodců, např. ["Tre Bicchieri"], ["Gambero Rosso 3 bicchieri"]
+- bottleFormats — pole dostupných formátů, např. ["0,75 l", "Magnum 1,5 l"]. Pokud jen 0,75 l, vynech.
+- editionNote — limitace, např. "Limitovaná edice 350 lahví"
+- availability — "in_stock" | "on_request" (on_request = striktně alokační položka, zobrazí štítek „Na vyžádání“)
+- allergens — výchozí "Obsahuje siřičitany"
+- servingTemp — např. "16–18 °C"
+- agingPotential — např. "10+ let"
+- price — interní cena (na webu se NEZOBRAZUJE)
+- searchKeywords — pole českých i originálních synonym a variant bez diakritiky pro vyhledávání: česká jména odrůd (ryzlink, veltlín, frankovka), styl (oranžové, šumivé), formát (magnum), jméno vinaře
+
+PŘÍBĚH VÍNA (vyplň vždy, když to z podkladů jde; jinak pole úplně vynech)
 - aroma — vůně
 - tasteProfile — chuť / tělo
 - finish — závěr

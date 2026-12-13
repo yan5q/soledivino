@@ -1,43 +1,55 @@
 "use server";
 
-import { sendInquiryEmail } from "@/app/lib/email";
-import { getInquirySettingsRaw } from "@/app/lib/content";
+import { sendInquiryEmail, type InquiryLine } from "@/app/lib/email";
+import {
+    getInquirySettingsRaw,
+    getProductsRaw,
+    getWineriesRaw,
+    wineryForWine,
+} from "@/app/lib/content";
+import { bottleFormatsOf } from "@/app/lib/content-types";
+import { findWineBySlug } from "@/app/lib/wine-slug";
 
 export type InquiryFormState = {
     error?: string;
     success?: string;
+    /** Increments on each successful send so the client can reset once. */
+    sentAt?: number;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_LINES = 100;
+const MAX_QUANTITY = 999;
+const MAX_TEXT = 5000;
 
-function parseWines(raw: string): string[] {
-    if (!raw.trim()) {
-        return [];
-    }
+type RawLine = { slug: string; name: string; format: string; quantity: number };
 
+function parseLines(raw: string): RawLine[] {
     try {
-        const parsed = JSON.parse(raw) as unknown;
-
-        if (!Array.isArray(parsed)) {
-            return [];
-        }
-
+        const parsed = JSON.parse(raw || "[]") as unknown;
+        if (!Array.isArray(parsed)) return [];
         return parsed
+            .slice(0, MAX_LINES)
             .map((item) => {
-                if (typeof item === "string") {
-                    return item.trim();
-                }
-
-                if (item && typeof item === "object" && "name" in item && typeof item.name === "string") {
-                    return item.name.trim();
-                }
-
-                return "";
+                const record = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+                return {
+                    slug: typeof record.slug === "string" ? record.slug : "",
+                    name: typeof record.name === "string" ? record.name.slice(0, 200) : "",
+                    format: typeof record.format === "string" ? record.format.slice(0, 40) : "",
+                    quantity:
+                        typeof record.quantity === "number" && Number.isFinite(record.quantity)
+                            ? Math.min(MAX_QUANTITY, Math.max(0, Math.round(record.quantity)))
+                            : 0,
+                };
             })
-            .filter(Boolean);
+            .filter((line) => line.slug && line.quantity > 0);
     } catch {
         return [];
     }
+}
+
+function field(formData: FormData, key: string): string {
+    return String(formData.get(key) ?? "").trim().slice(0, MAX_TEXT);
 }
 
 export async function submitInquiryAction(
@@ -50,15 +62,16 @@ export async function submitInquiryAction(
         return { error: settings.disabledMessage };
     }
 
-    if (String(formData.get("website") ?? "").trim()) {
+    if (field(formData, "website")) {
         return { error: "Odeslání se nezdařilo." };
     }
 
-    const name = String(formData.get("name") ?? "").trim();
-    const email = String(formData.get("email") ?? "").trim();
-    const phone = String(formData.get("phone") ?? "").trim();
-    const note = String(formData.get("note") ?? "").trim();
-    const wines = parseWines(String(formData.get("wines") ?? ""));
+    const name = field(formData, "name");
+    const email = field(formData, "email");
+    const phone = field(formData, "phone");
+    const note = field(formData, "note");
+    const adviceNote = field(formData, "adviceNote");
+    const winerySlug = field(formData, "winery");
 
     if (!name) {
         return { error: "Vyplňte prosím jméno." };
@@ -68,13 +81,44 @@ export async function submitInquiryAction(
         return { error: "Vyplňte prosím platný e-mail." };
     }
 
+    if (formData.get("ageConfirmed") !== "on") {
+        return { error: "Potvrďte prosím, že je vám více než 18 let." };
+    }
+
+    const [products, wineries] = await Promise.all([getProductsRaw(), getWineriesRaw()]);
+    const lines = parseLines(field(formData, "wines"));
+
+    // Resolve against the catalog so the e-mail carries trusted names, vintages and formats.
+    const items: InquiryLine[] = lines.map((line) => {
+        const wine = findWineBySlug(products, line.slug);
+        if (!wine) {
+            return { label: `${line.name || line.slug} (${line.format || "0,75 l"})`, quantity: line.quantity };
+        }
+        const formats = bottleFormatsOf(wine);
+        const format = formats.includes(line.format) ? line.format : formats[0];
+        const winery = wineryForWine(wine, wineries);
+        const details = [wine.vintage, format].filter(Boolean).join(", ");
+        return {
+            label: `${winery ? `${winery.name} – ` : ""}${wine.name} (${details})`,
+            quantity: line.quantity,
+        };
+    });
+
+    const winery = winerySlug ? wineries.find((item) => item.slug === winerySlug)?.name ?? "" : "";
+
+    if (items.length === 0 && !adviceNote && !note && !winery) {
+        return {
+            error: "Vyberte prosím alespoň jedno víno, nebo nám napište, s čím poradit.",
+        };
+    }
+
     try {
         await sendInquiryEmail({
             settings,
-            inquiry: { name, email, phone, note, wines },
+            inquiry: { name, email, phone, note, adviceNote, winery, items },
         });
 
-        return { success: settings.successMessage };
+        return { success: settings.successMessage, sentAt: Date.now() };
     } catch {
         return { error: "Odeslání se nezdařilo. Zkuste to prosím později." };
     }

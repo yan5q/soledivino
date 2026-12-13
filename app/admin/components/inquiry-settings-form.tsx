@@ -69,6 +69,29 @@ export default function InquirySettingsForm({ settings }: { settings: InquirySet
                 />
             </div>
 
+            <div className="border-t border-black/10 pt-6">
+                <p className="font-serif text-xl text-black">Kontaktní formulář</p>
+                <p className="mt-1 font-sans text-sm text-black/60">
+                    Dotazy ze stránky Kontakt chodí na stejného příjemce.
+                </p>
+            </div>
+
+            <div>
+                <label className="mb-1.5 block font-sans text-sm text-black/70">Předmět e-mailu (kontakt) *</label>
+                <input name="contactSubject" defaultValue={settings.contactSubject} required className={inputClassName} />
+            </div>
+
+            <div>
+                <label className="mb-1.5 block font-sans text-sm text-black/70">Zpráva po odeslání (kontakt) *</label>
+                <textarea
+                    name="contactSuccessMessage"
+                    defaultValue={settings.contactSuccessMessage}
+                    required
+                    rows={2}
+                    className={`${inputClassName} resize-y`}
+                />
+            </div>
+
             {state.error ? (
                 <p className="rounded-xl bg-red-50 px-4 py-3 font-sans text-sm text-red-700">{state.error}</p>
             ) : null}

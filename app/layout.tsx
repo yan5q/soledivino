@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Jost, Literata } from "next/font/google";
 import Footer from "./components/footer";
 import { PageTransitionProvider } from "./components/page-transition";
+import SiteScripts from "./components/site-scripts";
+import { getSiteSettings } from "./lib/content";
 import { WineSelectionProvider } from "./lib/wine-selection";
 import "./globals.css";
 import "./page-transitions.css";
@@ -19,7 +21,7 @@ const literata = Literata({
 
 export const metadata: Metadata = {
   title: "Sole di Vino",
-  description: "Italská vína s duší slunce.",
+  description: "Italská a evropská vína s duší slunce — nezávazná poptávka.",
   icons: {
     icon: "/logo.svg",
     shortcut: "/logo.svg",
@@ -27,13 +29,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const settings = await getSiteSettings();
+
   return (
-    <html lang="en">
+    <html lang="cs">
       <body
         className={`${jost.variable} ${literata.variable} flex min-h-screen flex-col overflow-x-clip antialiased`}
       >
@@ -44,6 +48,7 @@ export default function RootLayout({
               <Footer />
             </div>
           </PageTransitionProvider>
+          <SiteScripts settings={settings} />
         </WineSelectionProvider>
       </body>
     </html>

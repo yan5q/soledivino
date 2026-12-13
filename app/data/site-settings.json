@@ -1,0 +1,11 @@
+{
+  "ageGateEnabled": true,
+  "analytics": {
+    "provider": "none",
+    "plausibleDomain": "",
+    "plausibleScriptSrc": "https://plausible.io/js/script.js",
+    "umamiWebsiteId": "",
+    "umamiScriptSrc": "https://cloud.umami.is/script.js",
+    "ga4MeasurementId": ""
+  }
+}
