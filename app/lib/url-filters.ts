@@ -26,7 +26,7 @@ function writeValue(params: URLSearchParams, name: string, value: FilterValue) {
 
 /**
  * Filters live in the URL: shareable links, and Back returns to the same view.
- * Writes use history.replaceState, which Next's useSearchParams follows without a server round-trip.
+ * Writes use history.replaceState(null, …), which Next's useSearchParams follows without a server round-trip.
  * Params not listed in `paramNames` (e.g. ?wine=) are preserved.
  */
 export function useUrlFilters<T extends Record<string, FilterValue>>(
@@ -53,7 +53,10 @@ export function useUrlFilters<T extends Record<string, FilterValue>>(
                 writeValue(params, paramNames[key], next[key]);
             }
             const query = params.toString();
-            window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+            // Pass null, not history.state: Next ignores replaceState calls whose state carries its
+            // internal __NA flag, so useSearchParams would never see the change. Next copies its own
+            // state back in for us.
+            window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps -- static per page
         [],

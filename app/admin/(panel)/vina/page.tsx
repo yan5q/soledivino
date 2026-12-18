@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ButtonLink } from "@/app/components/button";
+import { exportHref } from "@/app/lib/export";
 import { getProductsRaw } from "@/app/lib/content";
 import { WINE_TYPE_LABELS } from "@/app/lib/content-types";
 import DeleteWineButton from "@/app/admin/components/delete-wine-button";
@@ -17,6 +18,13 @@ export default async function AdminWinesPage() {
                     <p className="mt-2 font-sans text-black/60">Správa katalogu produktů.</p>
                 </div>
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                    <a
+                        href={exportHref("vina")}
+                        download
+                        className="inline-flex items-center justify-center rounded-2xl border border-black/15 px-8 py-3.5 font-sans text-sm text-black transition-colors hover:bg-black/5 sm:px-10 sm:py-4 sm:text-base"
+                    >
+                        Exportovat JSON
+                    </a>
                     <Link
                         href="/admin/vina/import"
                         className="inline-flex items-center justify-center rounded-2xl border border-black/15 px-8 py-3.5 font-sans text-sm text-black transition-colors hover:bg-black/5 sm:px-10 sm:py-4 sm:text-base"

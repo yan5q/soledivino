@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ButtonLink } from "@/app/components/button";
+import { exportHref } from "@/app/lib/export";
 import { getProductsRaw, getWineriesRaw, winesForWinery } from "@/app/lib/content";
 import DeleteWineButton from "@/app/admin/components/delete-wine-button";
 import { deleteWineryAction } from "@/app/admin/vinarstvi/actions";
@@ -17,6 +18,13 @@ export default async function AdminWineriesPage() {
                     <p className="mt-2 font-sans text-black/60">Správa stránek vinařů.</p>
                 </div>
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                    <a
+                        href={exportHref("vinarstvi")}
+                        download
+                        className="inline-flex items-center justify-center rounded-2xl border border-black/15 px-8 py-3.5 font-sans text-sm text-black transition-colors hover:bg-black/5 sm:px-10 sm:py-4 sm:text-base"
+                    >
+                        Exportovat JSON
+                    </a>
                     <Link
                         href="/admin/vinarstvi/import"
                         className="inline-flex items-center justify-center rounded-2xl border border-black/15 px-8 py-3.5 font-sans text-sm text-black transition-colors hover:bg-black/5 sm:px-10 sm:py-4 sm:text-base"
