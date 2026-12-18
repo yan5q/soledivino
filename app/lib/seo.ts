@@ -5,9 +5,10 @@ export const SITE_NAME = "Sole di Vino";
 
 /** Absolute site origin for canonical/OG URLs. */
 export function siteUrl(): URL {
-    const explicit = process.env.NEXT_PUBLIC_SITE_URL;
+    const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
     const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-    if (explicit) return new URL(explicit);
+    // Accept a bare domain ("soledivino.cz"): new URL() throws without a protocol and breaks the build.
+    if (explicit) return new URL(/^https?:\/\//i.test(explicit) ? explicit : `https://${explicit}`);
     if (vercel) return new URL(`https://${vercel}`);
     return new URL("http://localhost:3000");
 }
