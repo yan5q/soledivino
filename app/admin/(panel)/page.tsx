@@ -1,5 +1,8 @@
 import { ALL_EXPORT_KEY, EXPORTS, exportHref, type ExportKey } from "@/app/lib/export";
 import Link from "next/link";
+import { countNewInquiries } from "@/app/lib/inquiries";
+
+export const dynamic = "force-dynamic";
 
 const sections = [
     {
@@ -29,7 +32,7 @@ const sections = [
     },
     {
         href: "/admin/poptavka",
-        title: "Poptávka",
+        title: "Nastavení poptávky",
         description: "Nastavení formuláře poptávky vín, kontaktního formuláře a doručení e-mailů.",
     },
     {
@@ -44,7 +47,9 @@ const sections = [
     },
 ];
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+    const newInquiries = await countNewInquiries().catch(() => 0);
+
     return (
         <div>
             <h1 className="font-serif text-2xl text-black md:text-4xl">Přehled</h1>
@@ -52,7 +57,24 @@ export default function AdminDashboardPage() {
                 Vítejte v administraci. Vyberte sekci, kterou chcete upravit.
             </p>
 
-            <div className="mt-10 grid gap-5 md:grid-cols-2">
+            <Link
+                href="/admin/poptavky"
+                className={`mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-6 transition-shadow hover:shadow-md ${
+                    newInquiries > 0 ? "border-[#632734]/40 bg-white" : "border-black/10 bg-white"
+                }`}
+            >
+                <div>
+                    <h2 className="font-serif text-2xl text-black">Poptávky</h2>
+                    <p className="mt-2 font-sans text-sm text-black/60">
+                        {newInquiries > 0
+                            ? `${newInquiries} ${newInquiries === 1 ? "nová poptávka čeká" : newInquiries <= 4 ? "nové poptávky čekají" : "nových poptávek čeká"} na vyřízení.`
+                            : "Žádné nevyřízené poptávky."}
+                    </p>
+                </div>
+                <span className="font-sans text-sm text-black underline-offset-2">Otevřít →</span>
+            </Link>
+
+            <div className="mt-5 grid gap-5 md:grid-cols-2">
                 {sections.map((section) => (
                     <Link
                         key={section.href}

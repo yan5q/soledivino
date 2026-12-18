@@ -9,9 +9,11 @@ import {
     getSiteSettingsRaw,
     getWineriesRaw,
 } from "./content";
+import { listInquiries } from "./inquiries";
 
 /** Exportable datasets, keyed by URL slug. Wine/winery exports are plain arrays so they re-import as-is. */
 export const EXPORTS = {
+    poptavky: { label: "Poptávky", load: listInquiries },
     vina: { label: "Vína", load: getProductsRaw },
     vinarstvi: { label: "Vinařství", load: getWineriesRaw },
     carousel: { label: "Carousel", load: getCarouselRaw },

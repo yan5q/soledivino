@@ -9,6 +9,7 @@ import {
     wineryForWine,
 } from "@/app/lib/content";
 import { bottleFormatsOf } from "@/app/lib/content-types";
+import { createInquiry, updateInquiry } from "@/app/lib/inquiries";
 import { findWineBySlug } from "@/app/lib/wine-slug";
 
 export type InquiryFormState = {
@@ -120,9 +121,23 @@ export async function submitInquiryAction(
         };
     }
 
+    const inquiry = { name, email, phone, note, adviceNote, winery, items };
+
+    // Save first: the admin list is the source of truth, the e-mail is only a notification.
+    const stored = await createInquiry(inquiry).catch((error) => {
+        console.error("Saving inquiry failed", error);
+        return null;
+    });
+
     try {
-        const inquiry = { name, email, phone, note, adviceNote, winery, items };
-        await sendInquiryEmail({ settings, inquiry });
+        try {
+            await sendInquiryEmail({ settings, inquiry });
+        } catch (error) {
+            console.error("Inquiry notification e-mail failed", error);
+            // Neither saved nor e-mailed: tell the visitor it failed.
+            if (!stored) throw error;
+            await updateInquiry(stored.id, { emailFailed: true }).catch(() => {});
+        }
 
         const contact = await getContactRaw();
         const responseTime = contact.responseTime || "Ozveme se vám co nejdříve.";

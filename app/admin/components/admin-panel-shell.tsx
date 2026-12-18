@@ -6,12 +6,13 @@ import { logoutAction } from "../actions";
 
 const navItems = [
     { href: "/admin", label: "Přehled" },
+    { href: "/admin/poptavky", label: "Poptávky" },
     { href: "/admin/vina", label: "Vína" },
     { href: "/admin/vinarstvi", label: "Vinařství" },
     { href: "/admin/domovska-stranka", label: "Domovská stránka" },
     { href: "/admin/obrazky", label: "Obrázky webu" },
     { href: "/admin/kontakt", label: "Kontakt" },
-    { href: "/admin/poptavka", label: "Poptávka" },
+    { href: "/admin/poptavka", label: "Nastavení poptávky" },
     { href: "/admin/pravni", label: "Právní stránky" },
     { href: "/admin/nastaveni", label: "Nastavení webu" },
 ];
