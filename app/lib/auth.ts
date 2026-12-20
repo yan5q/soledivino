@@ -60,7 +60,16 @@ export async function verifySessionToken(token: string): Promise<boolean> {
 
 export { COOKIE_NAME };
 
-export function checkAdminCredentials(username: string, password: string): boolean {
+/** Equal-time comparison: hash both sides, then compare every byte of the digests. */
+async function sameSecret(a: string, b: string): Promise<boolean> {
+    const digest = (value: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    const [left, right] = (await Promise.all([digest(a), digest(b)])).map((buffer) => new Uint8Array(buffer));
+    let diff = 0;
+    for (let i = 0; i < left.length; i++) diff |= left[i] ^ right[i];
+    return diff === 0;
+}
+
+export async function checkAdminCredentials(username: string, password: string): Promise<boolean> {
     const expectedUser = process.env.ADMIN_USERNAME;
     const expectedPass = process.env.ADMIN_PASSWORD;
 
@@ -68,5 +77,7 @@ export function checkAdminCredentials(username: string, password: string): boole
         return false;
     }
 
-    return username === expectedUser && password === expectedPass;
+    // Check both, always, so timing does not reveal which one was wrong.
+    const [userOk, passOk] = await Promise.all([sameSecret(username, expectedUser), sameSecret(password, expectedPass)]);
+    return userOk && passOk;
 }

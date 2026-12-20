@@ -6,7 +6,11 @@ import { getInquirySettings, getProducts, getWineries, wineryIndex } from "../li
 import { bottleFormatsOf } from "../lib/content-types";
 import { wineHaystack } from "../lib/search";
 
-export const metadata: Metadata = { title: "Poptávka vín" };
+export const metadata: Metadata = {
+    title: "Poptávka vín",
+    // The visitor's own inquiry cart: nothing to rank, but its links are worth following.
+    robots: { index: false, follow: true },
+};
 
 export default async function ZadostPage({
     searchParams,

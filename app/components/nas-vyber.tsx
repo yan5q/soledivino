@@ -17,7 +17,7 @@ export default function NasVyber({ items }: NasVyberProps) {
                 <div className="mb-8 flex items-end justify-between gap-4 px-5 md:mb-12 md:px-0">
                     <h2 className="type-h2 text-black">Náš výběr</h2>
                     <Link
-                        href="/products"
+                        href="/vina"
                         className="shrink-0 pb-1 font-sans text-sm text-black/50 underline underline-offset-4 md:hidden"
                     >
                         Všechna vína
@@ -29,7 +29,7 @@ export default function NasVyber({ items }: NasVyberProps) {
                     {items.map((wine) => (
                         <Link
                             key={wine.id}
-                            href={`/products?wine=${wine.productSlug}`}
+                            href={`/vina?wine=${wine.productSlug}`}
                             className="w-[72vw] max-w-[280px] shrink-0 snap-center border border-black/8 bg-white"
                         >
                             <div className="h-1.5 w-full" style={{ backgroundColor: wine.color }} />
@@ -60,7 +60,7 @@ export default function NasVyber({ items }: NasVyberProps) {
                     {items.map((wine) => (
                         <Link
                             key={wine.id}
-                            href={`/products?wine=${wine.productSlug}`}
+                            href={`/vina?wine=${wine.productSlug}`}
                             className="group relative isolate flex flex-col items-center overflow-hidden px-4 py-6 text-center"
                         >
                             <div

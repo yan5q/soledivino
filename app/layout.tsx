@@ -5,7 +5,8 @@ import Footer from "./components/footer";
 import { PageTransitionProvider } from "./components/page-transition";
 import SiteScripts from "./components/site-scripts";
 import AddedToast from "./components/added-toast";
-import { getSiteSettings } from "./lib/content";
+import { getContact, getSiteSettings } from "./lib/content";
+import { JsonLd, organizationLd } from "./lib/structured-data";
 import { WineSelectionProvider } from "./lib/wine-selection";
 import "./globals.css";
 import "./page-transitions.css";
@@ -25,13 +26,10 @@ export const metadata: Metadata = {
   metadataBase: siteUrl(),
   title: { default: "Sole di Vino", template: "%s — Sole di Vino" },
   description: "Italská a evropská vína s duší slunce — nezávazná poptávka.",
+  applicationName: "Sole di Vino",
   openGraph: { siteName: "Sole di Vino", locale: "cs_CZ", type: "website" },
   twitter: { card: "summary_large_image" },
-  icons: {
-    icon: "/logo.svg",
-    shortcut: "/logo.svg",
-    apple: "/logo.svg",
-  },
+  // Icons come from app/favicon.ico, app/icon.svg and app/apple-icon.png.
 };
 
 export default async function RootLayout({
@@ -39,7 +37,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const settings = await getSiteSettings();
+  const [settings, contact] = await Promise.all([getSiteSettings(), getContact()]);
 
   return (
     <html lang="cs">
@@ -56,6 +54,7 @@ export default async function RootLayout({
           <AddedToast />
           <SiteScripts settings={settings} />
         </WineSelectionProvider>
+        <JsonLd data={organizationLd(contact)} />
       </body>
     </html>
   );

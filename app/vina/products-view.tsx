@@ -2,8 +2,7 @@
 
 import BottleImage from "../components/bottle-image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AddWineIconButton } from "../components/add-wine-button";
 import Badges from "../components/badges";
 import { Button } from "../components/button";
@@ -28,7 +27,7 @@ import {
 } from "../lib/content-types";
 import { matchesQuery } from "../lib/search";
 import { findWineBySlug } from "../lib/wine-slug";
-import { useUrlFilters, type FilterParams } from "../lib/url-filters";
+import { UrlFiltersBoundary, useQueryParams, useUrlFilters, type FilterParams } from "../lib/url-filters";
 import {
     COUNTRY_LABELS,
     COUNTRY_ORDER,
@@ -260,7 +259,7 @@ function ProductsPageContent({
             return;
         }
 
-        navigate(`/about-wine/${selectedWine.slug}`);
+        navigate(`/vina/${selectedWine.slug}`);
     };
 
     return (
@@ -268,6 +267,7 @@ function ProductsPageContent({
             <Navbar />
 
             <main className="relative w-full">
+                <h1 className="sr-only">Naše vína</h1>
                 <div
                     className="relative z-10 grid grid-cols-1 md:transition-all md:duration-500 md:grid-cols-[0_minmax(0,1fr)] md:data-[open=true]:grid-cols-[380px_minmax(0,1fr)]"
                     data-open={selectedWine ? "true" : "false"}
@@ -477,10 +477,16 @@ function ProductsPageContent({
                                                 className="-mx-6 h-[10px] md:hidden"
                                                 style={{ backgroundColor: wine.color }}
                                             />
-                                        <button
-                                            type="button"
+                                        {/* A real link for crawlers and new-tab clicks; a plain click opens the side panel. */}
+                                        <Link
+                                            href={`/vina/${wine.slug}`}
+                                            prefetch={false}
                                             data-selected={selectedWine?.id === wine.id ? "true" : "false"}
-                                            onClick={() => setSelectedWine((current) => (current?.id === wine.id ? null : wine))}
+                                            onClick={(event) => {
+                                                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                                                event.preventDefault();
+                                                setSelectedWine((current) => (current?.id === wine.id ? null : wine));
+                                            }}
                                             className="group relative isolate block h-full w-full cursor-pointer overflow-hidden px-4 py-6 text-center"
                                         >
                                             <div
@@ -503,7 +509,7 @@ function ProductsPageContent({
                                                     .filter(Boolean)
                                                     .join(" · ")}
                                             </p>
-                                        </button>
+                                        </Link>
                                         </div>
                                     ))}
                                 </div>
@@ -518,7 +524,7 @@ function ProductsPageContent({
 }
 
 function ProductsPageContentWithParams({ products, meta }: { products: Product[]; meta: WineListMeta }) {
-    const searchParams = useSearchParams();
+    const searchParams = useQueryParams();
     const wineSlug = searchParams.get("wine");
     const initialWine = wineSlug ? findWineBySlug(products, wineSlug) ?? null : null;
 
@@ -534,8 +540,8 @@ function ProductsPageContentWithParams({ products, meta }: { products: Product[]
 
 export default function ProductsView({ products, meta }: { products: Product[]; meta: WineListMeta }) {
     return (
-        <Suspense fallback={<div className="min-h-screen bg-[#EFEFEF]" />}>
+        <UrlFiltersBoundary>
             <ProductsPageContentWithParams products={products} meta={meta} />
-        </Suspense>
+        </UrlFiltersBoundary>
     );
 }

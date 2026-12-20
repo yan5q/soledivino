@@ -1,7 +1,32 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { Suspense, createContext, createElement, useCallback, useContext, useMemo, type ReactNode } from "react";
+
+/**
+ * Set only in the Suspense fallback of <UrlFiltersBoundary>: there the page renders as if the URL had
+ * no query, so the static HTML carries the full, unfiltered list instead of an empty placeholder.
+ * Crawlers and no-JS visitors get every wine and winery link; the browser swaps in the live tree.
+ */
+const StaticSearchParams = createContext<URLSearchParams | null>(null);
+const NO_PARAMS = new URLSearchParams();
+
+/** Like useSearchParams, but reads an empty query inside the static fallback of <UrlFiltersBoundary>. */
+export function useQueryParams(): Pick<URLSearchParams, "get" | "toString"> {
+    const fixed = useContext(StaticSearchParams);
+    // A given tree is always either inside the fallback or not, so the hook order never changes.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    return fixed ?? useSearchParams();
+}
+
+/** Suspense boundary for pages filtered by URL whose fallback is the same page, unfiltered. */
+export function UrlFiltersBoundary({ children }: { children: ReactNode }) {
+    return createElement(
+        Suspense,
+        { fallback: createElement(StaticSearchParams.Provider, { value: NO_PARAMS }, children) },
+        children,
+    );
+}
 
 type FilterValue = string | string[] | boolean;
 
@@ -34,7 +59,7 @@ export function useUrlFilters<T extends Record<string, FilterValue>>(
     paramNames: FilterParams<T>,
     normalize: (filters: T) => T = (filters) => filters,
 ) {
-    const searchParams = useSearchParams();
+    const searchParams = useQueryParams();
 
     const filters = useMemo(() => {
         const params = new URLSearchParams(searchParams.toString());

@@ -20,7 +20,7 @@ export default function Hero({ image }: { image: string }) {
                         v každém doušku
                     </h1>
                     <div className="flex flex-row flex-wrap items-center justify-center gap-4">
-                        <ButtonLink href="/products">Naše vína</ButtonLink>
+                        <ButtonLink href="/vina">Naše vína</ButtonLink>
                         <ButtonLink href="/mapa" variant="gold">
                             Mapa
                         </ButtonLink>

@@ -14,11 +14,11 @@ export default async function Footer() {
             <div className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-10">
                 <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-12">
                     <Link href="/" className="flex items-center gap-4">
-                        <Image src="/logo.svg" alt="Logo" height={20} width={20} />
+                        <Image src="/logo.svg" alt="Sole di Vino" height={20} width={20} />
                         <p className="font-serif text-xl text-white">Sole di Vino</p>
                     </Link>
                     <nav aria-label="Patička" className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:gap-x-8">
-                        <Link href="/products" className={linkClass}>
+                        <Link href="/vina" className={linkClass}>
                             Naše vína
                         </Link>
                         <Link href="/zadost" className={linkClass}>

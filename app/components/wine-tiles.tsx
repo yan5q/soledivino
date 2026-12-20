@@ -12,7 +12,7 @@ export default function WineTiles({ wines, subtitle }: { wines: Product[]; subti
             {wines.map((wine) => (
                 <Link
                     key={wine.id}
-                    href={`/about-wine/${wine.slug}`}
+                    href={`/vina/${wine.slug}`}
                     className="group relative isolate block h-full w-full overflow-hidden px-4 py-8 text-center"
                 >
                     <div

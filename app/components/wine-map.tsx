@@ -37,8 +37,9 @@ export default function WineMap({ regionCountsByCountry, countryCounts }: WineMa
     const { navigate } = usePageTransition();
     const mapRef = useRef<HTMLDivElement>(null);
     const [selectedCountry, setSelectedCountry] = useState<CountryId | null>(null);
-    const [regionPaths, setRegionPaths] = useState<RegionPath[] | null>(null);
-    const [loadingRegions, setLoadingRegions] = useState(false);
+    // Paths are tagged with their country, so a stale load never shows and no reset is needed.
+    const [loadedRegions, setLoadedRegions] = useState<{ country: CountryId; paths: RegionPath[] } | null>(null);
+    const regionPaths = selectedCountry && loadedRegions?.country === selectedCountry ? loadedRegions.paths : null;
     const [hovered, setHovered] = useState<string | null>(null);
     const [tooltip, setTooltip] = useState<TooltipState | null>(null);
     const [canHover, setCanHover] = useState(false);
@@ -52,27 +53,11 @@ export default function WineMap({ regionCountsByCountry, countryCounts }: WineMa
     }, []);
 
     useEffect(() => {
-        if (!selectedCountry) {
-            setRegionPaths(null);
-            return;
-        }
-
+        if (!selectedCountry) return;
         let cancelled = false;
-        setLoadingRegions(true);
-        setRegionPaths(null);
-
-        loadCountryRegionPaths(selectedCountry)
-            .then((paths) => {
-                if (!cancelled) {
-                    setRegionPaths(paths);
-                }
-            })
-            .finally(() => {
-                if (!cancelled) {
-                    setLoadingRegions(false);
-                }
-            });
-
+        void loadCountryRegionPaths(selectedCountry).then((paths) => {
+            if (!cancelled) setLoadedRegions({ country: selectedCountry, paths });
+        });
         return () => {
             cancelled = true;
         };
@@ -141,7 +126,7 @@ export default function WineMap({ regionCountsByCountry, countryCounts }: WineMa
     };
 
     const productsHref = (country: CountryId, slug: string) =>
-        `/products?country=${country}&region=${slug}`;
+        `/vina?country=${country}&region=${slug}`;
 
     if (!selectedCountry || !countryDef) {
         return (
@@ -247,7 +232,7 @@ export default function WineMap({ regionCountsByCountry, countryCounts }: WineMa
                 className="relative flex h-full min-h-0 w-full flex-1 items-center justify-center pt-12 md:pt-14"
                 onMouseLeave={hideAllTooltips}
             >
-                {loadingRegions || !regionPaths ? (
+                {!regionPaths ? (
                     <div className="flex h-full w-full items-center justify-center font-sans text-sm text-[#1D1D1D]/50">
                         Načítám mapu…
                     </div>

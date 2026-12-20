@@ -191,14 +191,14 @@ export default function WineCarousel({ items }: WineCarouselProps) {
                         </p>
                         <div className="mt-5 flex items-center gap-3">
                             <ButtonLink
-                                href={`/products?wine=${activeWine.productSlug}`}
+                                href={`/vina?wine=${activeWine.productSlug}`}
                                 variant="black"
                                 className="flex-1"
                             >
                                 Přidat
                             </ButtonLink>
                             <Link
-                                href={`/about-wine/${activeWine.productSlug}`}
+                                href={`/vina/${activeWine.productSlug}`}
                                 className="shrink-0 px-2 font-sans text-sm text-white underline underline-offset-4"
                             >
                                 Více
@@ -215,12 +215,12 @@ export default function WineCarousel({ items }: WineCarouselProps) {
 
                         <div className="flex flex-col gap-8 sm:items-start">
                             <Link
-                                href={`/about-wine/${activeWine.productSlug}`}
+                                href={`/vina/${activeWine.productSlug}`}
                                 className="font-sans text-lg text-white underline"
                             >
                                 Více o produktu
                             </Link>
-                            <ButtonLink href={`/products?wine=${activeWine.productSlug}`} variant="black">
+                            <ButtonLink href={`/vina?wine=${activeWine.productSlug}`} variant="black">
                                 Přidat
                             </ButtonLink>
                         </div>

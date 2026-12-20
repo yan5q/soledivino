@@ -3,7 +3,11 @@ import Navbar from "@/app/components/navbar";
 import ContactForm from "@/app/components/contact-form";
 import { getContact } from "@/app/lib/content";
 
-export const metadata: Metadata = { title: "Kontakt" };
+export const metadata: Metadata = {
+    title: "Kontakt",
+    description: "Kontaktujte Sole di Vino: poradíme s výběrem vína, připravíme nabídku pro gastro a firemní klienty.",
+    alternates: { canonical: "/kontakty" },
+};
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
     return <h2 className="type-h3 text-black">{children}</h2>;

@@ -8,6 +8,7 @@ import Navbar from "@/app/components/navbar";
 import WineTiles from "@/app/components/wine-tiles";
 import { getProducts, getWineries, wineryBySlug, winesForWinery } from "@/app/lib/content";
 import { excerpt } from "@/app/lib/seo";
+import { JsonLd, breadcrumbLd, wineryLd } from "@/app/lib/structured-data";
 
 export const dynamicParams = true;
 export const revalidate = 3600;
@@ -58,11 +59,21 @@ export default async function WineryDetailPage({
 
     return (
         <div className="min-h-screen bg-white">
+            <JsonLd
+                data={[
+                    wineryLd(winery),
+                    breadcrumbLd([
+                        { name: "Domů", path: "/" },
+                        { name: "Vinařství", path: "/vinarstvi" },
+                        { name: winery.name, path: `/vinarstvi/${winery.slug}` },
+                    ]),
+                ]}
+            />
             <Navbar />
 
             <main>
                 <section className="relative h-[min(52vh,560px)] min-h-[240px] w-full overflow-hidden bg-[#1D1D1D]">
-                    <Image src={winery.heroImage} alt="" fill priority className="object-cover" sizes="100vw" />
+                    <Image src={winery.heroImage} alt={winery.name} fill priority className="object-cover" sizes="100vw" />
                 </section>
 
                 <section className="mx-auto max-w-3xl px-6 text-center md:px-12 section-y">
@@ -110,7 +121,7 @@ export default async function WineryDetailPage({
                     <section aria-label="Galerie" className="grid grid-cols-2 gap-px bg-black md:grid-cols-3">
                         {gallery.slice(0, 6).map((src, index) => (
                             <div key={`${src}-${index}`} className="relative aspect-[4/3] overflow-hidden bg-[#1D1D1D]">
-                                <Image src={src} alt="" fill className="object-cover" sizes="(max-width: 768px) 50vw, 33vw" />
+                                <Image src={src} alt={`${winery.name} – fotografie ${index + 1}`} fill className="object-cover" sizes="(max-width: 768px) 50vw, 33vw" />
                             </div>
                         ))}
                     </section>

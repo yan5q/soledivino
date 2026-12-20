@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Navbar from "./components/navbar";
 import Hero from "./components/hero";
 import Objevte from "./components/objevte";
@@ -6,6 +7,14 @@ import Filozofie from "./components/filozofie";
 import NasVyber from "./components/nas-vyber";
 import { countryWineCounts, getCarousel, getFeatured, getProducts, getSiteImages } from "./lib/content";
 import { COUNTRY_ID_TO_ISO2, type CountryId } from "./lib/regions";
+import { JsonLd, websiteLd } from "./lib/structured-data";
+
+export const metadata: Metadata = {
+    title: { absolute: "Sole di Vino — italská a evropská vína od malých vinařů" },
+    description:
+        "Pečlivě vybraná italská a evropská vína od malých rodinných vinařství. Prohlédněte si vína podle regionu, odrůdy a stylu a pošlete nezávaznou poptávku.",
+    alternates: { canonical: "/" },
+};
 
 export default async function Home() {
     const [carousel, featured, products, images] = await Promise.all([
@@ -22,6 +31,7 @@ export default async function Home() {
 
     return (
         <div>
+            <JsonLd data={websiteLd()} />
             <Navbar />
             <Hero image={images.homeHero} />
             <WineCarousel items={carousel} />

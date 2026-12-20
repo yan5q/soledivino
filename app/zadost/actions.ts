@@ -11,6 +11,7 @@ import {
 import { bottleFormatsOf } from "@/app/lib/content-types";
 import { createInquiry, updateInquiry } from "@/app/lib/inquiries";
 import { findWineBySlug } from "@/app/lib/wine-slug";
+import { rateLimit } from "@/app/lib/rate-limit";
 
 export type InquiryFormState = {
     error?: string;
@@ -73,6 +74,10 @@ export async function submitInquiryAction(
 
     if (field(formData, "website")) {
         return { error: "Odeslání se nezdařilo." };
+    }
+
+    if (!(await rateLimit("inquiry", 5, 10 * 60))) {
+        return { error: "Odeslali jste příliš mnoho zpráv za krátkou dobu. Zkuste to prosím za chvíli, nebo nám napište e-mail." };
     }
 
     const name = field(formData, "name");

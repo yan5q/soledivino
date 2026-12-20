@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sole di Vino
 
-## Getting Started
+Katalog italských a evropských vín s nezávaznou poptávkou. Next.js (App Router) na Vercelu, obsah v Upstash Redis, obrázky ve Vercel Blob, e-maily přes Resend.
 
-First, run the development server:
+## Vývoj
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Bez Redis se obsah čte z `app/data/*.json`, takže web běží i lokálně bez proměnných prostředí.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Proměnné prostředí
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Proměnná | Účel |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Produkční doména (např. `soledivino.cz`), pro canonical, sitemapu a OG obrázky |
+| `AUTH_SECRET` | Podpis session do administrace (dlouhý náhodný řetězec) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Přihlášení do `/admin` |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (nebo `KV_REST_API_*`) | Obsah, poptávky a rate limit |
+| `BLOB_READ_WRITE_TOKEN` | Nahrávání obrázků v administraci |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Odesílání poptávek a kontaktních zpráv (doména odesílatele musí být v Resendu ověřená) |
 
-## Learn More
+## SEO
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `app/sitemap.ts` a `app/robots.ts` se generují z obsahu. Na preview deploymentech robots zakazuje indexaci.
+- Strukturovaná data (schema.org) jsou v `app/lib/structured-data.tsx`.
+- Katalog `/vina` a `/vinarstvi` se vykresluje na serveru celý; filtry v URL se aplikují až v prohlížeči a canonical vede na nefiltrovanou stránku.
+- Staré adresy `/products` a `/about-wine/*` trvale přesměrovávají na `/vina` a `/vina/*`.

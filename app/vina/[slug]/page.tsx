@@ -28,6 +28,7 @@ import {
 import { COUNTRY_LABELS } from "@/app/lib/regions";
 import { findWineBySlug } from "@/app/lib/wine-slug";
 import { excerpt } from "@/app/lib/seo";
+import { JsonLd, breadcrumbLd, wineLd } from "@/app/lib/structured-data";
 
 export const dynamicParams = true;
 export const revalidate = 3600;
@@ -92,8 +93,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     return {
         title: winery ? `${title} · ${winery.name}` : title,
         description,
-        alternates: { canonical: `/about-wine/${wine.slug}` },
-        openGraph: { title, description, url: `/about-wine/${wine.slug}` },
+        alternates: { canonical: `/vina/${wine.slug}` },
+        openGraph: { title, description, url: `/vina/${wine.slug}` },
     };
 }
 
@@ -136,6 +137,16 @@ export default async function WineDetailPage({
 
     return (
         <div className="min-h-screen bg-[#EFEFEF]">
+            <JsonLd
+                data={[
+                    wineLd(wine, winery),
+                    breadcrumbLd([
+                        { name: "Domů", path: "/" },
+                        { name: "Naše vína", path: "/vina" },
+                        { name: wine.name, path: `/vina/${wine.slug}` },
+                    ]),
+                ]}
+            />
             <Navbar />
 
             <main>

@@ -104,7 +104,7 @@ function SentConfirmation({ summary, onAgain }: { summary: SentSummary; onAgain:
             </ol>
 
             <div className="mt-14 flex flex-wrap items-center justify-center gap-6">
-                <Link href="/products" className="rounded-xl bg-black px-8 py-4 font-sans text-base text-white transition-colors hover:bg-black/85">
+                <Link href="/vina" className="rounded-xl bg-black px-8 py-4 font-sans text-base text-white transition-colors hover:bg-black/85">
                     Zpět do katalogu
                 </Link>
                 <button type="button" onClick={onAgain} className="font-sans text-base text-[#1D1D1D]/70 underline underline-offset-4 hover:text-[#1D1D1D]">
@@ -405,7 +405,7 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
                                         ) : null}
                                         <p className="font-serif text-lg leading-tight text-black">
                                             {wine ? (
-                                                <Link href={`/about-wine/${wine.slug}`} className="hover:underline">
+                                                <Link href={`/vina/${wine.slug}`} className="hover:underline">
                                                     {wine.name}
                                                 </Link>
                                             ) : (
@@ -474,7 +474,7 @@ export default function ZadostForm({ enabled, disabledMessage, catalog, prefillW
                 <WineSearch catalog={catalog} onPick={addFromCatalog} inputRef={searchRef} />
                 <p className="font-sans text-sm text-black/50">
                     Nebo procházejte{" "}
-                    <Link href="/products" className="underline underline-offset-2">
+                    <Link href="/vina" className="underline underline-offset-2">
                         celý katalog
                     </Link>{" "}
                     a{" "}

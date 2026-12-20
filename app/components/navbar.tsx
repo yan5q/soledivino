@@ -7,7 +7,7 @@ import { useWineSelection } from "../lib/wine-selection";
 
 const navLinks = [
     { href: "/", label: "O nás" },
-    { href: "/products", label: "Naše vína" },
+    { href: "/vina", label: "Naše vína" },
     { href: "/vinarstvi", label: "Vinařství" },
     { href: "/mapa", label: "Mapa" },
     { href: "/kontakty", label: "Kontakt" },
@@ -41,7 +41,7 @@ function InquiryLink({ onClick, className = "" }: { onClick?: () => void; classN
 function useTitleFits() {
     const rowRef = useRef<HTMLDivElement>(null);
     const logoRef = useRef<HTMLAnchorElement>(null);
-    const titleRef = useRef<HTMLHeadingElement>(null);
+    const titleRef = useRef<HTMLParagraphElement>(null);
     const linksRef = useRef<HTMLDivElement>(null);
     const [fits, setFits] = useState(false);
 
@@ -92,7 +92,7 @@ export default function Navbar() {
                 {/* Mobile: logo + hamburger */}
                 <div className="flex items-center justify-between md:hidden">
                     <Link href="/" className="flex w-fit items-center" onClick={() => setMenuOpen(false)}>
-                        <Image src="/logo.svg" alt="Logo" width={35} height={42} className="h-auto w-auto" />
+                        <Image src="/logo.svg" alt="Sole di Vino" width={35} height={42} className="h-auto w-auto" />
                     </Link>
                     <div className="flex items-center gap-2">
                     <InquiryLink className="text-sm" onClick={() => setMenuOpen(false)} />
@@ -111,9 +111,10 @@ export default function Navbar() {
                 {/* Desktop: logo · centred title (only when it fits) · links */}
                 <div ref={rowRef} className="relative hidden items-center justify-between gap-6 md:flex">
                     <Link ref={logoRef} href="/" className="flex w-fit items-center">
-                        <Image src="/logo.svg" alt="Logo" width={35} height={42} className="h-auto w-auto" />
+                        <Image src="/logo.svg" alt="Sole di Vino" width={35} height={42} className="h-auto w-auto" />
                     </Link>
-                    <h1
+                    {/* Not a heading: every page has its own <h1>. */}
+                    <p
                         ref={titleRef}
                         aria-hidden={!fits}
                         className={`absolute left-1/2 -translate-x-1/2 whitespace-nowrap font-serif text-2xl text-white transition-opacity duration-200 xl:text-3xl ${
@@ -123,7 +124,7 @@ export default function Navbar() {
                         <Link href="/" tabIndex={fits ? undefined : -1} className="transition-colors hover:text-white/70">
                             Nostra famiglia
                         </Link>
-                    </h1>
+                    </p>
                     <div ref={linksRef} className="flex items-center justify-end gap-5 lg:gap-7">
                         {navLinks.map((link) => (
                             <Link
