@@ -13,7 +13,7 @@ const navLinks = [
     { href: "/kontakty", label: "Kontakt" },
 ];
 
-/** Inquiry link: a nav link set apart by its underline, which breaks around the descender of the "p". */
+/** Inquiry link: the one solid element in the nav. The underline breaks around the descender of the "p". */
 function InquiryLink({ onClick, className = "" }: { onClick?: () => void; className?: string }) {
     const { totalBottles } = useWineSelection();
 
@@ -22,9 +22,11 @@ function InquiryLink({ onClick, className = "" }: { onClick?: () => void; classN
             href="/zadost"
             onClick={onClick}
             aria-label={totalBottles > 0 ? `Poptávka, ${totalBottles} lahví ve výběru` : "Poptávka"}
-            className={`inline-flex shrink-0 items-baseline whitespace-nowrap py-2 font-sans text-white transition-colors hover:text-white/70 ${className}`}
+            className={`group inline-flex shrink-0 items-baseline whitespace-nowrap font-sans text-white ${className}`}
         >
-            <span className="underline decoration-1 underline-offset-2 [text-decoration-skip-ink:auto]">Poptávka</span>
+            <span className="rounded-[10px] bg-white px-4 py-2 text-black underline decoration-1 underline-offset-2 transition-colors [text-decoration-skip-ink:auto] group-hover:bg-[#9B7E3E] group-hover:text-white">
+                Poptávka
+            </span>
             {totalBottles > 0 ? (
                 // On desktop the count takes no width and hangs into the page margin: adding a wine must not shift the nav.
                 <span className="ml-1.5 text-[0.85em] tabular-nums opacity-60 md:-mr-1.5 md:w-0">

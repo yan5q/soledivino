@@ -119,7 +119,7 @@ export default function WineCarousel({ items }: WineCarouselProps) {
     }
 
     return (
-        <section className="relative w-full md:aspect-64/25">
+        <section className="relative w-full md:aspect-64/25 md:min-h-[480px]">
             <div
                 className="relative transition-colors duration-500 md:h-full md:overflow-hidden"
                 style={{ backgroundColor: activeWine.color }}
@@ -208,10 +208,10 @@ export default function WineCarousel({ items }: WineCarouselProps) {
                 </div>
 
                 {/* Desktop layout */}
-                <div className="relative z-10 mx-auto hidden h-full max-w-7xl flex-row items-center justify-between gap-12 px-6 py-12 md:flex">
+                <div className="relative z-10 mx-auto hidden h-full max-w-7xl flex-row items-center justify-between gap-12 px-24 py-12 md:flex lg:px-28">
                     <div className="w-1/2 space-y-6 text-white">
-                        <p className="font-serif text-5xl leading-tight lg:text-6xl">{activeWine.name}</p>
-                        <p className="max-w-xl font-sans text-lg">{activeWine.description}</p>
+                        <p className="font-serif text-3xl leading-tight lg:text-4xl">{activeWine.name}</p>
+                        <p className="max-w-md font-sans text-base lg:text-lg">{activeWine.description}</p>
 
                         <div className="flex flex-col gap-8 sm:items-start">
                             <Link
