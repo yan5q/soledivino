@@ -199,6 +199,12 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
                 return;
             }
 
+            // This listener runs in the capture phase, before React's onClick. Links that handle a plain
+            // click themselves (e.g. catalog tiles opening the side panel) opt out with this attribute.
+            if (anchor.hasAttribute("data-no-page-transition")) {
+                return;
+            }
+
             const href = anchor.getAttribute("href");
             const resolved = href ? resolveInternalHref(href) : null;
             if (!resolved) {

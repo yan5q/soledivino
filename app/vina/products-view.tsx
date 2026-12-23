@@ -481,6 +481,7 @@ function ProductsPageContent({
                                         <Link
                                             href={`/vina/${wine.slug}`}
                                             prefetch={false}
+                                            data-no-page-transition
                                             data-selected={selectedWine?.id === wine.id ? "true" : "false"}
                                             onClick={(event) => {
                                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
