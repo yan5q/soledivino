@@ -161,7 +161,17 @@ async function fetchWineries(): Promise<Winery[]> {
     return wineries.map(normalizeWinery);
 }
 
-export const getProducts = unstable_cache(fetchProducts, ["content-products-v2"], {
+/** Public pages serialize whole products to the browser, so the internal price must never leave the server. */
+async function fetchPublicProducts(): Promise<Product[]> {
+    return (await fetchProducts()).map((product) => {
+        const publicProduct = { ...product };
+        delete publicProduct.price;
+        return publicProduct;
+    });
+}
+
+/** For public pages: no internal price. Admin and anything that saves products must use getProductsRaw. */
+export const getProducts = unstable_cache(fetchPublicProducts, ["content-products-v3"], {
     tags: ["content"],
 });
 

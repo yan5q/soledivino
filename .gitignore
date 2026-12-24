@@ -46,3 +46,6 @@ next-env.d.ts
 
 # Simplemaps SVG download cache
 /.cache/
+
+# scripts/fotky.py output
+/fotky/

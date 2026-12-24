@@ -22,6 +22,21 @@ Bez Redis se obsah čte z `app/data/*.json`, takže web běží i lokálně bez 
 | `BLOB_READ_WRITE_TOKEN` | Nahrávání obrázků v administraci |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Odesílání poptávek a kontaktních zpráv (doména odesílatele musí být v Resendu ověřená) |
 
+## Fotky vín a vinařství
+
+`scripts/fotky.py` přečte katalog z produkčního webu, na každé vinařství pustí agenta (Claude Code), který najde a zkontroluje fotky, a výsledek ořízne a pojmenuje. Potřebuje `uv` a přihlášený `claude`.
+
+```bash
+scripts/fotky.py run                  # vše, co ještě nebylo hledáno
+scripts/fotky.py run --retry          # znovu hledat, co chybí
+scripts/fotky.py run --only le-piane  # jen vybraná vinařství
+```
+
+1. Projděte `fotky/prehled.html` a nevyhovující soubory smažte z `fotky/import`.
+2. V administraci otevřete **Import fotek** a vyberte složku `fotky/import`.
+
+Zdroj každé fotky je ve `fotky/zdroje.csv`. Složka `fotky/` se necommituje.
+
 ## SEO
 
 - `app/sitemap.ts` a `app/robots.ts` se generují z obsahu. Na preview deploymentech robots zakazuje indexaci.
