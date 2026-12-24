@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddWineButton from "@/app/components/add-wine-button";
 import Badges from "@/app/components/badges";
 import MobileInquiryBar from "@/app/components/mobile-inquiry-bar";
+import LoadInImage from "@/app/components/load-in-image";
 import Navbar from "@/app/components/navbar";
 import WineTiles from "@/app/components/wine-tiles";
 import {
@@ -151,8 +151,9 @@ export default async function WineDetailPage({
 
             <main>
                 <section className="relative h-[360px] md:h-[420px]">
-                    <div className="hero-bg-in absolute inset-0 overflow-hidden">
-                        <Image
+                    <div className="absolute inset-0 overflow-hidden">
+                        <LoadInImage
+                            enter="hero-bg-in"
                             src={winery?.heroImage || images.wineDetailHero}
                             alt=""
                             fill
@@ -164,8 +165,9 @@ export default async function WineDetailPage({
                     {/* The wine's colour tints the whole photo. */}
                     <div className="absolute inset-0 opacity-80" style={{ backgroundColor: wine.color }} />
                     <div className="absolute inset-y-0 left-1/2 w-[240px] -translate-x-1/2 md:w-[340px]">
-                        <div className="panel-image-in relative h-full w-full">
-                            <Image
+                        <div className="relative h-full w-full">
+                            <LoadInImage
+                                enter="panel-image-in"
                                 src={wine.image}
                                 alt={wine.name}
                                 fill
