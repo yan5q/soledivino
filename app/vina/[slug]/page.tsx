@@ -161,11 +161,9 @@ export default async function WineDetailPage({
                             priority
                         />
                     </div>
-                    <div className="absolute inset-0 bg-[#632734]/40" />
-                    <div
-                        className="absolute inset-y-0 left-1/2 w-[240px] -translate-x-1/2 md:w-[340px]"
-                        style={{ backgroundColor: wine.color }}
-                    >
+                    {/* The wine's colour tints the whole photo. */}
+                    <div className="absolute inset-0 opacity-80" style={{ backgroundColor: wine.color }} />
+                    <div className="absolute inset-y-0 left-1/2 w-[240px] -translate-x-1/2 md:w-[340px]">
                         <div className="panel-image-in relative h-full w-full">
                             <Image
                                 src={wine.image}
