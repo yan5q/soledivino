@@ -5,7 +5,7 @@ import { JsonLd, breadcrumbLd, itemListLd } from "../lib/structured-data";
 import ProductsView, { type WineListMeta } from "./products-view";
 
 export const metadata: Metadata = {
-    title: "Naše vína",
+    title: "Výběr vín",
     description:
         "Katalog italských a evropských vín od malých vinařů: červená, bílá, růžová, šumivá i oranžová vína. Filtrujte podle země, regionu, odrůdy a stylu.",
     // Filtered views (?country=, ?styl=, ?wine= …) all point here.
@@ -36,9 +36,9 @@ export default async function ProductsPage() {
                 data={[
                     breadcrumbLd([
                         { name: "Domů", path: "/" },
-                        { name: "Naše vína", path: "/vina" },
+                        { name: "Výběr vín", path: "/vina" },
                     ]),
-                    itemListLd("Naše vína", products.map((wine) => `/vina/${wine.slug}`)),
+                    itemListLd("Výběr vín", products.map((wine) => `/vina/${wine.slug}`)),
                 ]}
             />
             <ProductsView products={products} meta={meta} />

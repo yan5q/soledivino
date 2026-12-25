@@ -46,7 +46,7 @@ export default function Objevte({ highlightedIso2 = [] }: { highlightedIso2?: st
             <div className="mx-auto flex min-h-[400px] max-w-7xl flex-col items-start justify-center gap-6 px-6 py-20 md:min-h-[480px] md:px-12">
                 <h2 className="type-h2 max-w-xl text-white">Objevte vína podle regionu</h2>
                 <p className="max-w-md font-sans text-lg leading-relaxed text-white">
-                    Prozkoumejte jedinečné lokace našich vín na interaktivní mapě Evropy.
+                    Prozkoumejte jedinečné lokace vín z našeho výběru na interaktivní mapě Evropy.
                 </p>
                 <ButtonLink href="/mapa" variant="black" className="mt-2">
                     Otevřít mapu

@@ -7,7 +7,7 @@ import { useWineSelection } from "../lib/wine-selection";
 
 const navLinks = [
     { href: "/", label: "O nás" },
-    { href: "/vina", label: "Naše vína" },
+    { href: "/vina", label: "Výběr vín" },
     { href: "/vinarstvi", label: "Vinařství" },
     { href: "/mapa", label: "Mapa" },
     { href: "/kontakty", label: "Kontakt" },

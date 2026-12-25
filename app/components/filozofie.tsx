@@ -22,7 +22,7 @@ function FilozofieContent() {
                 Vesuvu až po minerální pobřežní oblasti.
             </p>
 
-            <ButtonLink href="/vina">Naše vína</ButtonLink>
+            <ButtonLink href="/vina">Výběr vín</ButtonLink>
         </div>
     );
 }

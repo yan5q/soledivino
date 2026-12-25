@@ -142,7 +142,7 @@ export default async function WineDetailPage({
                     wineLd(wine, winery),
                     breadcrumbLd([
                         { name: "Domů", path: "/" },
-                        { name: "Naše vína", path: "/vina" },
+                        { name: "Výběr vín", path: "/vina" },
                         { name: wine.name, path: `/vina/${wine.slug}` },
                     ]),
                 ]}

@@ -10,7 +10,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     const { slug } = await params;
     const [products, wineries] = await Promise.all([getProducts(), getWineries()]);
     const wine = findWineBySlug(products, slug);
-    if (!wine) return renderOgCard({ title: "Naše vína" });
+    if (!wine) return renderOgCard({ title: "Výběr vín" });
     const winery = wineryForWine(wine, wineries);
     return renderOgCard({
         title: [wine.name, wine.vintage].filter(Boolean).join(" "),

@@ -267,7 +267,7 @@ function ProductsPageContent({
             <Navbar />
 
             <main className="relative w-full">
-                <h1 className="sr-only">Naše vína</h1>
+                <h1 className="sr-only">Výběr vín</h1>
                 <div
                     className="relative z-10 grid grid-cols-1 md:transition-all md:duration-500 md:grid-cols-[0_minmax(0,1fr)] md:data-[open=true]:grid-cols-[380px_minmax(0,1fr)]"
                     data-open={selectedWine ? "true" : "false"}

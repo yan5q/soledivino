@@ -19,7 +19,7 @@ export default async function Footer() {
                     </Link>
                     <nav aria-label="Patička" className="flex flex-wrap items-center gap-x-6 gap-y-3 sm:gap-x-8">
                         <Link href="/vina" className={linkClass}>
-                            Naše vína
+                            Výběr vín
                         </Link>
                         <Link href="/zadost" className={linkClass}>
                             Poptávka
