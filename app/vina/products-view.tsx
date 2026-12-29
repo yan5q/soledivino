@@ -2,7 +2,7 @@
 
 import BottleImage from "../components/bottle-image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddWineIconButton } from "../components/add-wine-button";
 import Badges from "../components/badges";
 import { Button } from "../components/button";
@@ -131,6 +131,9 @@ function applyFilters(products: Product[], meta: WineListMeta, filters: Filters,
 
 const WINES_PER_ROW = 3;
 
+/** How long the panel keeps its content while closing; matches the column and sheet animations. */
+const PANEL_CLOSE_MS = 300;
+
 function chunkWines(items: Product[], size: number) {
     const rows: Product[][] = [];
     for (let i = 0; i < items.length; i += size) {
@@ -240,6 +243,98 @@ function ProductsPageContent({
     ];
     const rows = chunkWines(visibleWines, WINES_PER_ROW);
     const [selectedWine, setSelectedWine] = useState<Product | null>(initialWine);
+    // The wine on screen: outlives selectedWine until the closing animation ends.
+    const [panelWine, setPanelWine] = useState<Product | null>(initialWine);
+    const [isSwap, setIsSwap] = useState(false);
+    const panelRef = useRef<HTMLElement>(null);
+
+    const openPanel = (wine: Product) => {
+        setIsSwap(panelWine !== null);
+        setSelectedWine(wine);
+        setPanelWine(wine);
+    };
+
+    const closePanel = useCallback((fromY = 0) => {
+        const panel = panelRef.current;
+        if (panel) {
+            // Inline styles left by a drag would override the closing animation.
+            panel.style.animation = panel.style.transform = panel.style.transition = "";
+            panel.style.setProperty("--sheet-y", `${fromY}px`);
+        }
+        setSelectedWine(null);
+    }, []);
+
+    useEffect(() => {
+        if (selectedWine || !panelWine) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setPanelWine(null), PANEL_CLOSE_MS);
+        return () => window.clearTimeout(timer);
+    }, [selectedWine, panelWine]);
+
+    // Mobile sheet: pull down from the top to close. Native listeners, because React's touchmove is passive.
+    const isOpen = selectedWine !== null;
+    useEffect(() => {
+        const panel = panelRef.current;
+        if (!isOpen || !panel || window.matchMedia("(min-width: 768px)").matches) {
+            return;
+        }
+
+        let startX = 0;
+        let startY: number | null = null;
+        let startTime = 0;
+        let distance = 0;
+        let dragging = false;
+
+        const onStart = (event: TouchEvent) => {
+            startY = event.touches.length === 1 && panel.scrollTop <= 0 ? event.touches[0].clientY : null;
+            startX = event.touches[0].clientX;
+            startTime = event.timeStamp;
+            distance = 0;
+            dragging = false;
+        };
+        const onMove = (event: TouchEvent) => {
+            if (startY === null) return;
+            const moved = event.touches[0].clientY - startY;
+            if (!dragging) {
+                // Up or sideways first: leave the whole gesture to scrolling.
+                if (moved <= 0 || Math.abs(event.touches[0].clientX - startX) > moved) {
+                    startY = null;
+                    return;
+                }
+                dragging = true;
+                panel.style.animation = "none";
+                panel.style.transition = "none";
+            }
+            event.preventDefault();
+            distance = Math.max(0, moved);
+            panel.style.transform = `translateY(${distance}px)`;
+        };
+        const onEnd = (event: TouchEvent) => {
+            if (!dragging) return;
+            dragging = false;
+            startY = null;
+            const speed = distance / Math.max(1, event.timeStamp - startTime);
+            if (event.type === "touchend" && (distance > 110 || (distance > 30 && speed > 0.5))) {
+                closePanel(distance);
+                return;
+            }
+            panel.style.transition = "transform 200ms var(--ease-soft)";
+            panel.style.transform = "translateY(0)";
+        };
+
+        panel.addEventListener("touchstart", onStart, { passive: true });
+        panel.addEventListener("touchmove", onMove, { passive: false });
+        panel.addEventListener("touchend", onEnd);
+        panel.addEventListener("touchcancel", onEnd);
+        return () => {
+            panel.removeEventListener("touchstart", onStart);
+            panel.removeEventListener("touchmove", onMove);
+            panel.removeEventListener("touchend", onEnd);
+            panel.removeEventListener("touchcancel", onEnd);
+        };
+    }, [isOpen, closePanel]);
 
     useEffect(() => {
         if (!selectedWine || window.matchMedia("(min-width: 768px)").matches) {
@@ -269,33 +364,35 @@ function ProductsPageContent({
             <main className="relative w-full">
                 <h1 className="sr-only">Výběr vín</h1>
                 <div
-                    className="relative z-10 grid grid-cols-1 md:transition-all md:duration-500 md:grid-cols-[0_minmax(0,1fr)] md:data-[open=true]:grid-cols-[380px_minmax(0,1fr)]"
+                    className="relative z-10 grid grid-cols-1 md:transition-[grid-template-columns] md:duration-300 md:ease-soft md:grid-cols-[0_minmax(0,1fr)] md:data-[open=true]:grid-cols-[380px_minmax(0,1fr)]"
                     data-open={selectedWine ? "true" : "false"}
                 >
-                    {selectedWine ? (
+                    {panelWine ? (
                         <button
                             type="button"
-                            className="wine-sheet-backdrop-in fixed inset-0 z-40 bg-black/40 md:hidden"
+                            className={`${isOpen ? "wine-sheet-backdrop-in" : "wine-sheet-backdrop-out pointer-events-none"} fixed inset-0 z-40 bg-black/40 md:hidden`}
                             aria-label="Zavřít detail vína"
-                            onClick={() => setSelectedWine(null)}
+                            onClick={() => closePanel()}
                         />
                     ) : null}
 
                     <aside
-                        className={`border-r border-black/10 bg-white md:sticky md:top-16 md:z-auto md:self-start md:h-[calc(100vh-4rem)] md:overflow-y-auto ${
-                            selectedWine
-                                ? "wine-sheet-in fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl shadow-2xl md:static md:inset-auto md:max-h-none md:rounded-none md:shadow-none"
+                        ref={panelRef}
+                        inert={!isOpen}
+                        data-swap={isSwap}
+                        className={`wine-panel border-r border-black/10 bg-white md:sticky md:top-16 md:z-auto md:self-start md:h-[calc(100vh-4rem)] md:overflow-x-hidden md:overflow-y-auto ${
+                            panelWine
+                                ? `${isOpen ? "wine-sheet-in" : "wine-sheet-out"} fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl shadow-2xl md:static md:inset-auto md:max-h-none md:rounded-none md:shadow-none`
                                 : "hidden md:block"
                         }`}
                     >
-                        {selectedWine && (
-                            <div
-                                key={selectedWine.id}
-                                className="relative flex h-full min-h-0 flex-col"
-                            >
+                        {panelWine && (
+                            // Fixed width on desktop, so the text does not rewrap while the column opens and closes.
+                            <div className="relative flex h-full min-h-0 flex-col md:w-[379px]">
+                                <span aria-hidden className="absolute left-1/2 top-2 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-white/50 md:hidden" />
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedWine(null)}
+                                    onClick={() => closePanel()}
                                     className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/5 text-[#1D1D1D] md:hidden"
                                     aria-label="Zavřít"
                                 >
@@ -304,23 +401,23 @@ function ProductsPageContent({
                                     </svg>
                                 </button>
 
-                                <div className="flex min-h-[280px] flex-1 items-center justify-center md:min-h-[380px] md:flex-1" style={{ backgroundColor: selectedWine.color }}>
-                                    <div className="panel-image-in relative mx-auto h-[280px] w-full max-w-[320px] md:h-[320px] md:w-[320px]">
-                                        <BottleImage color={selectedWine.color} src={selectedWine.image} alt={selectedWine.name} fill className="object-contain" sizes="320px" priority />
+                                <div className="flex min-h-[280px] flex-1 items-center justify-center transition-colors duration-200 md:min-h-[380px] md:flex-1" style={{ backgroundColor: panelWine.color }}>
+                                    <div key={panelWine.id} className="panel-image-in relative mx-auto h-[280px] w-full max-w-[320px] md:h-[320px] md:w-[320px]">
+                                        <BottleImage color={panelWine.color} src={panelWine.image} alt={panelWine.name} fill className="object-contain" sizes="320px" priority />
                                     </div>
                                 </div>
 
-                                <div className="shrink-0 px-6 py-8 text-center md:px-8 md:py-10">
-                                    <h2 className="type-h2 panel-text-in-1 break-words text-[#1D1D1D]">{selectedWine.name}</h2>
+                                <div key={`${panelWine.id}-text`} className="shrink-0 px-6 py-8 text-center md:px-8 md:py-10">
+                                    <h2 className="type-h2 panel-text-in-1 break-words text-[#1D1D1D]">{panelWine.name}</h2>
                                     <p className="panel-text-in-2 mt-2 font-sans text-base text-[#1D1D1D]/70">
-                                        {[meta[selectedWine.id]?.wineryName, selectedWine.region].filter(Boolean).join(" · ")}
+                                        {[meta[panelWine.id]?.wineryName, panelWine.region].filter(Boolean).join(" · ")}
                                     </p>
                                     <Badges
                                         className="panel-text-in-3 mt-4 justify-center"
-                                        certifications={selectedWine.certifications}
-                                        availability={selectedWine.availability}
+                                        certifications={panelWine.certifications}
+                                        availability={panelWine.availability}
                                     />
-                                    <p className="panel-text-in-3 mx-auto mt-8 max-w-[250px] text-sm leading-relaxed text-[#1D1D1D]">{selectedWine.description}</p>
+                                    <p className="panel-text-in-3 mx-auto mt-8 max-w-[250px] text-sm leading-relaxed text-[#1D1D1D]">{panelWine.description}</p>
                                     {/* One frame owns the radius; the halves are square and split by a hairline. */}
                                     <div className="panel-text-in-4 mt-8 flex w-full items-stretch divide-x divide-white/15 overflow-hidden rounded-2xl bg-black">
                                         <Button
@@ -331,7 +428,7 @@ function ProductsPageContent({
                                             Více
                                         </Button>
                                         <AddWineIconButton
-                                            wine={selectedWine}
+                                            wine={panelWine}
                                             className="!rounded-none"
                                         />
                                     </div>
@@ -486,7 +583,8 @@ function ProductsPageContent({
                                             onClick={(event) => {
                                                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                                                 event.preventDefault();
-                                                setSelectedWine((current) => (current?.id === wine.id ? null : wine));
+                                                if (selectedWine?.id === wine.id) closePanel();
+                                                else openPanel(wine);
                                             }}
                                             className="group relative isolate block h-full w-full cursor-pointer overflow-hidden px-4 py-6 text-center"
                                         >

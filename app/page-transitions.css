@@ -1,37 +1,6 @@
-.page-curtain {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  pointer-events: none;
-  background-color: #f4f1ea;
-  transform: translateX(-100%);
-  transition: none;
-}
-
-.page-curtain.is-active {
-  pointer-events: auto;
-}
-
-.page-curtain.is-covering,
-.page-curtain.is-revealing {
-  transition: transform 260ms var(--ease-soft);
-}
-
-.page-curtain.is-covered {
-  transform: translateX(0);
-}
-
-.page-curtain.is-covering {
-  transform: translateX(0);
-}
-
-.page-curtain.is-revealing {
-  transform: translateX(100%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page-curtain.is-covering,
-  .page-curtain.is-revealing {
-    transition: none;
-  }
+/* Quick crossfade between pages, see components/page-transition.tsx */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease;
 }

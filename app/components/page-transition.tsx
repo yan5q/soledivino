@@ -1,18 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import {
-    createContext,
-    useCallback,
-    useContext,
-    useEffect,
-    useRef,
-    useState,
-    type ReactNode,
-    type TransitionEvent,
-} from "react";
-
-type Phase = "idle" | "covering" | "covered" | "revealing";
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 
 type PageTransitionContextValue = {
     navigate: (href: string) => void;
@@ -20,7 +9,8 @@ type PageTransitionContextValue = {
 
 const PageTransitionContext = createContext<PageTransitionContextValue | null>(null);
 
-const REVEAL_FALLBACK_MS = 2000;
+/** The page is frozen while the next one loads, so never hold it longer than this. */
+const MAX_HOLD_MS = 1200;
 
 function prefersReducedMotion(): boolean {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,15 +20,6 @@ function isAdminPath(pathname: string): boolean {
     return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
-function hrefMatchesLocation(href: string): boolean {
-    const target = new URL(href, window.location.origin);
-    return (
-        target.pathname === window.location.pathname &&
-        target.search === window.location.search &&
-        target.hash === window.location.hash
-    );
-}
-
 function shouldAnimateNavigation(targetHref: string): boolean {
     const target = new URL(targetHref, window.location.origin);
 
@@ -46,21 +27,8 @@ function shouldAnimateNavigation(targetHref: string): boolean {
         return false;
     }
 
-    const current = window.location;
-
-    if (
-        target.pathname === current.pathname &&
-        target.search === current.search &&
-        target.hash === current.hash
-    ) {
-        return false;
-    }
-
-    if (target.pathname === current.pathname && target.search !== current.search) {
-        return false;
-    }
-
-    return true;
+    // Query and hash changes stay on the same page.
+    return target.pathname !== window.location.pathname;
 }
 
 function resolveInternalHref(href: string): string | null {
@@ -80,109 +48,49 @@ function resolveInternalHref(href: string): string | null {
 }
 
 /**
- * Browser back/forward (popstate) does not trigger the curtain — v1 limitation.
+ * Crossfades between pages with the View Transitions API: the old page stays on screen until the new one
+ * has rendered. Browsers without it, and reduced motion, navigate instantly. Back/forward is not animated.
  */
 export function PageTransitionProvider({ children }: { children: ReactNode }) {
     const router = useRouter();
     const pathname = usePathname();
-    const [phase, setPhase] = useState<Phase>("idle");
-    const phaseRef = useRef<Phase>("idle");
-    const pendingHrefRef = useRef<string | null>(null);
-    const revealFallbackRef = useRef<number | null>(null);
-
-    const setPhaseSafe = useCallback((next: Phase) => {
-        phaseRef.current = next;
-        setPhase(next);
-    }, []);
-
-    const startReveal = useCallback(() => {
-        if (phaseRef.current !== "covered") {
-            return;
-        }
-
-        if (revealFallbackRef.current !== null) {
-            window.clearTimeout(revealFallbackRef.current);
-            revealFallbackRef.current = null;
-        }
-
-        pendingHrefRef.current = null;
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                setPhaseSafe("revealing");
-            });
-        });
-    }, [setPhaseSafe]);
+    const finishRef = useRef<(() => void) | null>(null);
 
     const navigate = useCallback(
         (href: string) => {
-            if (phaseRef.current !== "idle") {
-                return;
-            }
-
             const resolved = resolveInternalHref(href);
-            if (!resolved || !shouldAnimateNavigation(resolved)) {
-                router.push(href);
+            if (
+                !resolved ||
+                !shouldAnimateNavigation(resolved) ||
+                prefersReducedMotion() ||
+                !document.startViewTransition ||
+                finishRef.current
+            ) {
+                router.push(resolved ?? href);
                 return;
             }
 
-            if (prefersReducedMotion()) {
-                router.push(resolved);
-                return;
-            }
-
-            pendingHrefRef.current = resolved;
-            setPhaseSafe("covering");
+            const transition = document.startViewTransition(
+                () =>
+                    new Promise<void>((resolve) => {
+                        const timer = window.setTimeout(() => finishRef.current?.(), MAX_HOLD_MS);
+                        finishRef.current = () => {
+                            window.clearTimeout(timer);
+                            finishRef.current = null;
+                            resolve();
+                        };
+                        router.push(resolved);
+                    }),
+            );
+            // A skipped transition (e.g. a hidden tab) still navigates; only the animation is lost.
+            transition.ready.catch(() => {});
         },
-        [router, setPhaseSafe],
-    );
-
-    const handleTransitionEnd = useCallback(
-        (event: TransitionEvent<HTMLDivElement>) => {
-            if (event.propertyName !== "transform") {
-                return;
-            }
-
-            if (phaseRef.current === "covering" && pendingHrefRef.current) {
-                const href = pendingHrefRef.current;
-                setPhaseSafe("covered");
-                router.push(href);
-
-                if (hrefMatchesLocation(href)) {
-                    startReveal();
-                    return;
-                }
-
-                revealFallbackRef.current = window.setTimeout(() => {
-                    startReveal();
-                }, REVEAL_FALLBACK_MS);
-                return;
-            }
-
-            if (phaseRef.current === "revealing") {
-                setPhaseSafe("idle");
-            }
-        },
-        [router, setPhaseSafe, startReveal],
+        [router],
     );
 
     useEffect(() => {
-        const pending = pendingHrefRef.current;
-        if (!pending || phaseRef.current !== "covered") {
-            return;
-        }
-
-        if (hrefMatchesLocation(pending)) {
-            startReveal();
-        }
-    }, [pathname, startReveal]);
-
-    useEffect(() => {
-        return () => {
-            if (revealFallbackRef.current !== null) {
-                window.clearTimeout(revealFallbackRef.current);
-            }
-        };
-    }, []);
+        finishRef.current?.();
+    }, [pathname]);
 
     useEffect(() => {
         const handleClick = (event: MouseEvent) => {
@@ -226,11 +134,6 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
     return (
         <PageTransitionContext.Provider value={{ navigate }}>
             {children}
-            <div
-                aria-hidden
-                className={`page-curtain${phase !== "idle" ? " is-active" : ""}${phase === "covering" ? " is-covering" : ""}${phase === "covered" ? " is-covered" : ""}${phase === "revealing" ? " is-revealing" : ""}`}
-                onTransitionEnd={handleTransitionEnd}
-            />
         </PageTransitionContext.Provider>
     );
 }

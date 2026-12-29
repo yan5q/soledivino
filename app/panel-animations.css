@@ -47,23 +47,38 @@
 .panel-text-in-3,
 .panel-text-in-4 {
   opacity: 0;
-  animation: panel-text-in 500ms var(--ease-soft) both;
+  animation: panel-text-in 250ms var(--ease-soft) both;
 }
 
 .panel-text-in-1 {
-  animation-delay: 360ms;
+  animation-delay: 0ms;
 }
 
 .panel-text-in-2 {
-  animation-delay: 430ms;
+  animation-delay: 40ms;
 }
 
 .panel-text-in-3 {
-  animation-delay: 500ms;
+  animation-delay: 80ms;
 }
 
 .panel-text-in-4 {
-  animation-delay: 570ms;
+  animation-delay: 120ms;
+}
+
+/* The catalog side panel is opened again and again, so it moves faster than the wine page. */
+.wine-panel .panel-image-in {
+  animation-duration: 250ms;
+  animation-delay: 0ms;
+}
+
+.wine-panel img {
+  transition-duration: 200ms;
+}
+
+/* Switching wines in an open panel: a plain fade, nothing travels. */
+.wine-panel[data-swap="true"] :is(.panel-image-in, .panel-text-in-1, .panel-text-in-2, .panel-text-in-3, .panel-text-in-4) {
+  animation: hero-bg-in 180ms ease both;
 }
 
 @keyframes add-wine-plus-shrink {
@@ -142,17 +157,37 @@
   }
 }
 
+/* --sheet-y is where a drag let go of the sheet. */
+@keyframes wine-sheet-out {
+  from {
+    transform: translateY(var(--sheet-y, 0px));
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
 .wine-sheet-backdrop-in {
-  animation: wine-sheet-backdrop-in 500ms var(--ease-soft) both;
+  animation: wine-sheet-backdrop-in 300ms var(--ease-soft) both;
+}
+
+.wine-sheet-backdrop-out {
+  animation: wine-sheet-backdrop-in 200ms ease reverse both;
 }
 
 .wine-sheet-in {
-  animation: wine-sheet-in 500ms var(--ease-soft) both;
+  animation: wine-sheet-in 350ms var(--ease-soft) both;
+  will-change: transform;
+}
+
+.wine-sheet-out {
+  animation: wine-sheet-out 200ms ease-in both;
   will-change: transform;
 }
 
 @media (min-width: 768px) {
-  .wine-sheet-in {
+  .wine-sheet-in,
+  .wine-sheet-out {
     animation: none;
     transform: none;
     will-change: auto;
@@ -177,5 +212,20 @@
 
   .wine-sheet-in {
     transform: translateY(0);
+  }
+
+  .wine-sheet-backdrop-out {
+    animation: none;
+    opacity: 0;
+  }
+
+  .wine-sheet-out {
+    animation: none;
+  }
+
+  @media (max-width: 767px) {
+    .wine-sheet-out {
+      visibility: hidden;
+    }
   }
 }
